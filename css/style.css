@@ -528,3 +528,10 @@ body.ambient::before { content:""; position:fixed; inset:0; z-index:-1; pointer-
 .bar-row[data-tip] { cursor:default; }
 .scatter-ctl .sizectl > .small { min-width:0; }
 .scatter-ctl .sizectl input[type=range] { flex:0 0 200px; }
+
+/* 後台：情境挑戰背景音樂選項 */
+.ch-mset { display:grid; gap:8px; }
+.ch-mopt { display:flex; gap:10px; align-items:flex-start; padding:10px 12px; border:1px solid var(--line); border-radius:12px; cursor:pointer; }
+.ch-mopt:has(input:checked) { border-color:var(--brand); background:color-mix(in srgb,var(--brand) 8%,var(--surface)); }
+.ch-mopt input { margin-top:4px; width:auto; }
+.ch-mopt span { display:flex; flex-direction:column; gap:2px; }

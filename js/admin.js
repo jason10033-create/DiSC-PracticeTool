@@ -26,7 +26,7 @@ const NAV = [
   ["settings", "基本設定"], ["home", "首頁內容"], ["_", "解密工具"], ["tools", "教材管理"],
   ["_", "看懂自己"], ["introSelf", "測評開頭文字"], ["self", "題目與設定"], ["selfTypes", "結果類型內容"], ["results", "填答者結果"], ["report", "彙總報表"], ["logicSelf", "計分邏輯"],
   ["_", "識別他人"], ["introOthers", "測評開頭文字"], ["others", "題目管理"], ["othersTypes", "結果類型內容"], ["logicOthers", "計分邏輯"],
-  ["_", "彈性調適"], ["types", "四型基本應對"], ["combos", "應對神器建議"]
+  ["_", "彈性調適"], ["types", "四型基本應對"], ["combos", "應對神器建議"], ["chSet", "情境挑戰設定"], ["chStats", "情境挑戰紀錄"]
 ];
 function shell() {
   $("#logout").classList.remove("hidden");
@@ -36,7 +36,7 @@ function shell() {
 async function boot() { CFG = await A("admin_get_config"); shell(); render(); }
 async function render() {
   const v = $("#view"); v.innerHTML = `<p class="muted">載入中…</p>`;
-  try { await ({ settings: vSettings, home: vHome, introSelf: () => vIntro("self"), introOthers: () => vIntro("others"), tools: vTools, self: () => vQuestions("self"), others: () => vQuestions("others"), selfTypes: () => vResultTypes("self"), othersTypes: () => vResultTypes("others"), results: vResults, report: vReport, logicSelf: () => vLogic("self"), logicOthers: () => vLogic("others"), types: vTypes, combos: vCombos }[view])(); }
+  try { await ({ settings: vSettings, home: vHome, introSelf: () => vIntro("self"), introOthers: () => vIntro("others"), tools: vTools, self: () => vQuestions("self"), others: () => vQuestions("others"), selfTypes: () => vResultTypes("self"), othersTypes: () => vResultTypes("others"), results: vResults, report: vReport, logicSelf: () => vLogic("self"), logicOthers: () => vLogic("others"), types: vTypes, combos: vCombos, chSet: vChSet, chStats: vChStats }[view])(); }
   catch (e) { if (/unauthorized|28000/.test(e.message)) { store.del("admin_pw"); loginView("登入已失效，請重新登入"); } else v.innerHTML = `<div class="card"><h2>載入失敗</h2><p class="muted">${esc(e.message)}</p></div>`; }
 }
 
@@ -385,9 +385,6 @@ async function vResults() {
   const cur = groups.find(g => g.id === resGroup);
   const filters = [["all", "全部"], ["none", "未分組"], ...groups.map(g => [g.id, g.name])];
   const rateText = r => r.accuracy_feedback || `<span class="muted">-</span>`;
-  // 情境挑戰（彈性調適）：完成的情境數與平均最佳成功率
-  const chDoneText = r => r.challenge_done ? `<b>${r.challenge_done}</b> / 12` : `<span class="muted">-</span>`;
-  const chAvgText = r => r.challenge_done ? `<b>${r.challenge_avg}%</b>` : `<span class="muted">-</span>`;
   $("#view").innerHTML = `<div class="card"><h2>填答者群組</h2>
     <div class="row" style="gap:8px">${filters.map(([id, name]) => `<button class="${resGroup === id ? "" : "ghost"} sm" data-filter="${esc(id)}">${esc(name)}（${count(id)}）</button>`).join("")}</div>
     <div class="row" style="gap:8px;margin-top:14px"><input type="text" id="gNew" placeholder="新群組名稱，例如：11/16 課程群組" maxlength="40" style="max-width:280px"><button id="gAdd" class="soft">＋ 新增群組</button></div>
@@ -396,12 +393,12 @@ async function vResults() {
     <div class="row" style="gap:8px;margin:8px 0"><span class="small muted" id="selCount">已勾選 0 位</span>
       <select id="bulkGroup" style="max-width:240px"><option value="__" selected disabled>選擇要移入的群組…</option><option value="">未分組（移出群組）</option>${groups.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join("")}</select>
       <button class="soft sm" id="bulkMove" disabled>移入群組</button></div>
-    <div class="scroll-x"><table class="tbl"><thead><tr><th><input type="checkbox" id="selAll" aria-label="全選"></th><th>姓名</th><th>群組</th><th>風格</th><th>D</th><th>i</th><th>S</th><th>C</th><th>準確度回饋</th><th title="情境挑戰：完成的情境數（共 12 個）">情境挑戰</th><th title="完成情境的最佳成功率平均">平均成功率</th><th>填答時間</th><th></th></tr></thead><tbody>
+    <div class="scroll-x"><table class="tbl"><thead><tr><th><input type="checkbox" id="selAll" aria-label="全選"></th><th>姓名</th><th>群組</th><th>風格</th><th>D</th><th>i</th><th>S</th><th>C</th><th>準確度回饋</th><th>填答時間</th><th></th></tr></thead><tbody>
     ${rows.map(r => `<tr><td><input type="checkbox" data-sel="${r.id}"></td><td><b>${esc(r.user_name)}</b></td>
       <td>${r.group_id ? `<span class="pill" style="background:var(--brand)">${esc(gname(r.group_id))}</span>` : `<span class="muted small">未分組</span>`}</td>
       <td>${(() => { const x = resultStyle(r); return x.kind === "old" ? `<span class="muted small">舊版</span>` : `<span class="pill ${x.cls}" ${x.st}>${esc(x.label)}</span>`; })()}</td>
-      <td>${r.score_d}</td><td>${r.score_i}</td><td>${r.score_s}</td><td>${r.score_c}</td><td class="small">${rateText(r)}</td><td class="small">${chDoneText(r)}</td><td class="small">${chAvgText(r)}</td><td class="small">${new Date(r.created_at).toLocaleString("zh-TW")}</td>
-      <td><button class="danger sm" data-del="${r.id}">刪除</button></td></tr>`).join("") || `<tr><td colspan="13" class="muted">這個範圍目前沒有填答者</td></tr>`}</tbody></table></div></div>`;
+      <td>${r.score_d}</td><td>${r.score_i}</td><td>${r.score_s}</td><td>${r.score_c}</td><td class="small">${rateText(r)}</td><td class="small">${new Date(r.created_at).toLocaleString("zh-TW")}</td>
+      <td><button class="danger sm" data-del="${r.id}">刪除</button></td></tr>`).join("") || `<tr><td colspan="11" class="muted">這個範圍目前沒有填答者</td></tr>`}</tbody></table></div></div>`;
   // --- 群組管理 ---
   $$("[data-filter]").forEach(b => b.onclick = () => { resGroup = b.dataset.filter; vResults(); });
   $("#gAdd").onclick = e => busy(e.target, async () => {
@@ -430,8 +427,8 @@ async function vResults() {
   // --- 刪除單筆／匯出 ---
   $$("[data-del]").forEach(b => b.onclick = () => { const r = rows.find(x => x.id === b.dataset.del); if (confirm(`確定刪除「${r.user_name}」的測評結果？此動作無法復原。`)) busy(b, async () => { await A("admin_delete_result", { p_id: b.dataset.del }); toast("已刪除"); vResults(); }); });
   $("#csv").onclick = () => {
-    const head = ["姓名", "群組", "風格", "主型", "輔型", "D", "i", "S", "C", "準確度回饋(1-5)", "情境挑戰完成數(/12)", "情境挑戰平均成功率(%)", "填答時間"];
-    const body = rows.map(r => { const x = resultStyle(r); return [r.user_name, gname(r.group_id), x.kind === "old" ? "" : x.label, r.primary_types[0], r.primary_types[1] || "", r.score_d, r.score_i, r.score_s, r.score_c, r.accuracy_feedback || "", r.challenge_done || 0, r.challenge_done ? r.challenge_avg : "", new Date(r.created_at).toLocaleString("zh-TW")]; });
+    const head = ["姓名", "群組", "風格", "主型", "輔型", "D", "i", "S", "C", "準確度回饋(1-5)", "填答時間"];
+    const body = rows.map(r => { const x = resultStyle(r); return [r.user_name, gname(r.group_id), x.kind === "old" ? "" : x.label, r.primary_types[0], r.primary_types[1] || "", r.score_d, r.score_i, r.score_s, r.score_c, r.accuracy_feedback || "", new Date(r.created_at).toLocaleString("zh-TW")]; });
     const csv = [head, ...body].map(l => l.map(c => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\r\n");
     const scope = resGroup === "all" ? "" : "_" + (resGroup === "none" ? "未分組" : gname(resGroup)).replace(/[\\/:*?"<>|]/g, "-");
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv" })); a.download = `disc_results${scope}.csv`; a.click();
@@ -706,6 +703,106 @@ async function vCombos() {
   });
   $("#cbReset").onclick = e => { if (confirm("還原此組合為預設內容？")) busy(e.target, async () => { await A("admin_delete_adapt", { p_key: key }); toast("已還原"); vCombos(); }); };
 }
+
+/* ---------- 彈性調適 → 情境挑戰設定：選單文字＋對話背景音樂（site_content 的 challenge）---------- */
+async function vChSet() {
+  const row = (await select("site_content", "key=eq.challenge&select=key,data"))[0];
+  const raw = (row && row.data) || {}, cfg = getChallengeCfg({ challenge: raw });
+  const m = { ...cfg.music, url: (raw.music && raw.music.url) || "", name: (raw.music && raw.music.name) || "" };
+  const edited = k => raw.text && typeof raw.text[k] === "string" && raw.text[k].trim() && raw.text[k] !== CH_TEXT_DEF[k];
+  $("#view").innerHTML = `<div class="card"><div class="row between"><h2>🎮 情境挑戰：進入情境前的文字</h2><a class="btn ghost sm" href="index.html#/adapt" target="_blank" rel="noopener">開啟前台 ↗</a></div>
+    <p class="muted">學員在「彈性調適 → 情境挑戰」選單頁看到的文字。欄位留空＝使用預設文字；「●」＝已自訂。儲存後重新整理前台即可生效。</p>
+    ${CH_TEXT_FIELDS.map(([k, label, rows]) => `<label class="f">${esc(label)} ${edited(k) ? `<span style="color:var(--brand)">●</span>` : ""}</label>
+      ${rows > 1 ? `<textarea data-ct="${k}" style="min-height:${rows * 26 + 20}px" placeholder="${esc(CH_TEXT_DEF[k])}">${esc(cfg.text[k])}</textarea>`
+        : `<input type="text" data-ct="${k}" value="${esc(cfg.text[k])}" placeholder="${esc(CH_TEXT_DEF[k])}">`}`).join("")}
+    <div class="row" style="margin-top:14px"><button id="ctSave">💾 儲存文字</button><button class="ghost" id="ctReset">全部還原預設文字</button></div></div>
+  <div class="card" style="margin-top:16px"><h2>🎵 對話背景音樂</h2>
+    <p class="muted">學員按下「開始對話」後播放，看結果前淡出。學員可以在對話畫面上方自行開／關音樂（選擇會記在學員的瀏覽器）。</p>
+    <div class="ch-mset">${[["builtin", "內建配樂", "網站內建的輕快、帶點緊張感的配樂（不需要上傳檔案）"], ["custom", "使用我上傳的音樂", "上傳 MP3／M4A 等音樂檔，對話期間循環播放"], ["off", "不播放音樂", "對話畫面也不會出現音樂開關"]]
+      .map(([v, t, d]) => `<label class="ch-mopt"><input type="radio" name="chm" value="${v}" ${m.mode === v ? "checked" : ""}><span><b>${t}</b><small class="muted">${d}</small></span></label>`).join("")}</div>
+    <div id="chmCustom" style="margin-top:10px" ${m.mode === "custom" ? "" : "hidden"}>
+      <label class="f">音樂檔網址（上傳後會自動填入）</label><input type="text" id="chmUrl" value="${esc(m.url)}" placeholder="https://…">
+      <div class="row" style="margin-top:6px"><input type="file" id="chmFile" accept="audio/*" style="max-width:300px"><span class="small muted" id="chmSt">${m.name ? "目前：" + esc(m.name) : "檔案上限 50MB；建議 3 MB 以內、可無縫循環的曲子"}</span></div>
+    </div>
+    <div class="row" style="margin-top:14px;gap:10px" id="chmVolRow" ${m.mode === "off" ? "hidden" : ""}><b class="small">音量</b><input type="range" id="chmVol" min="5" max="100" step="5" value="${m.volume}" style="max-width:240px"><b class="small" id="chmVolV">${m.volume}%</b>
+      <button class="soft sm" id="chmTry" type="button">▶ 試聽</button></div>
+    <div class="row" style="margin-top:14px"><button id="chmSave">💾 儲存音樂設定</button></div></div>`;
+  const mode = () => ($("[name=chm]:checked") || {}).value || "builtin";
+  const music = () => ({ mode: mode(), url: $("#chmUrl").value.trim(), name: m.name, volume: +$("#chmVol").value });
+  const save = async patch => { const cur = (await select("site_content", "key=eq.challenge&select=key,data"))[0]; await A("admin_upsert_site", { p_key: "challenge", p_data: { ...((cur && cur.data) || {}), ...patch } }); };
+  // 試聽
+  let trying = false;
+  const stopTry = () => { if (trying) { ChMusic.stop(200); trying = false; $("#chmTry").textContent = "▶ 試聽"; } };
+  $("#chmTry").onclick = () => {
+    if (trying) return stopTry();
+    const mu = music(); if (mu.mode === "custom" && !safeUrl(mu.url)) return toast("請先上傳音樂檔或貼上網址");
+    try { localStorage.setItem("disc_ch_music", "1"); } catch {}
+    ChMusic.start({ ...mu, mode: mu.mode === "custom" ? "custom" : "builtin" }); trying = true; $("#chmTry").textContent = "■ 停止試聽";
+  };
+  $$(".sidenav button").forEach(b => b.addEventListener("click", stopTry));
+  $$("[name=chm]").forEach(r => r.onchange = () => { stopTry(); $("#chmCustom").hidden = mode() !== "custom"; $("#chmVolRow").hidden = mode() === "off"; });
+  $("#chmVol").oninput = e => { $("#chmVolV").textContent = e.target.value + "%"; };
+  $("#chmVol").onchange = () => { if (trying) { stopTry(); $("#chmTry").click(); } };
+  $("#chmUrl").oninput = () => { m.name = ""; };
+  $("#chmFile").onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    const st = $("#chmSt"); st.textContent = "上傳中…"; e.target.disabled = true;
+    try {
+      const fd = new FormData(); fd.append("password", PW); fd.append("file", f);
+      const r = await fetch(MEDIA_FN, { method: "POST", headers: { apikey: SUPABASE_KEY }, body: fd }), j = await r.json();
+      if (!r.ok) throw new Error(j.error || "上傳失敗");
+      stopTry(); $("#chmUrl").value = j.url; m.name = f.name; st.textContent = `已上傳：${f.name}（記得按「儲存音樂設定」）`; toast("上傳完成");
+    } catch (err) { st.textContent = "上傳失敗：" + err.message; }
+    e.target.disabled = false;
+  };
+  $("#chmSave").onclick = e => busy(e.target, async () => {
+    const mu = music(); if (mu.mode === "custom" && !safeUrl(mu.url)) return toast("請先上傳音樂檔或貼上網址");
+    stopTry(); await save({ music: mu }); toast("已儲存"); vChSet();
+  });
+  $("#ctSave").onclick = e => busy(e.target, async () => {
+    const text = {}; $$("[data-ct]").forEach(i => { const v = i.value.trim(); if (v && v !== CH_TEXT_DEF[i.dataset.ct]) text[i.dataset.ct] = i.value.trim(); });
+    stopTry(); await save({ text }); toast("已儲存"); vChSet();
+  });
+  $("#ctReset").onclick = e => { if (confirm("把情境挑戰的文字全部還原為預設？（音樂設定不受影響）")) busy(e.target, async () => { stopTry(); await save({ text: {} }); toast("已還原"); vChSet(); }); };
+}
+
+/* ---------- 彈性調適 → 情境挑戰紀錄：每位有玩挑戰的學員一列 ---------- */
+let chGroup = "all";
+async function vChStats() {
+  const [all, groups] = await Promise.all([A("admin_list_challenges"), A("admin_list_groups")]);
+  if (chGroup !== "all" && chGroup !== "none" && chGroup !== "anon" && !groups.some(g => g.id === chGroup)) chGroup = "all";
+  const inGroup = (r, id) => id === "all" ? true : id === "anon" ? !r.user_name : id === "none" ? (r.user_name && !r.group_id) : r.group_id === id;
+  const rows = all.filter(r => inGroup(r, chGroup)), count = id => all.filter(r => inGroup(r, id)).length;
+  const gname = id => (groups.find(g => g.id === id) || {}).name || "";
+  const total = CH_TOTAL, n = rows.length;
+  const avgDone = n ? (rows.reduce((a, r) => a + r.done, 0) / n).toFixed(1) : "—";
+  const avgPct = n ? Math.round(rows.reduce((a, r) => a + r.avg, 0) / n) + "%" : "—";
+  const full = rows.filter(r => r.done >= total).length;
+  const nameOf = r => r.user_name ? `<b>${esc(r.user_name)}</b>` : `<span class="muted">未做測評</span> <span class="small muted" title="${esc(r.client_id)}">#${esc(r.client_id.slice(0, 6))}</span>`;
+  const filters = [["all", "全部"], ...groups.map(g => [g.id, g.name]), ["none", "未分組"], ["anon", "未做測評"]];
+  $("#view").innerHTML = `<div class="card"><h2>🎮 情境挑戰紀錄</h2>
+    <p class="muted">列出有玩過情境挑戰的學員（每個情境只記最佳成功率與挑戰次數）。有在同一個瀏覽器做過「看懂自己」測評的學員會顯示姓名與群組；只玩挑戰、沒做測評的學員顯示為「未做測評」。</p>
+    <div class="row" style="gap:8px">${filters.map(([id, name]) => `<button class="${chGroup === id ? "" : "ghost"} sm" data-cg="${esc(id)}">${esc(name)}（${count(id)}）</button>`).join("")}</div></div>
+  <div class="grid c4" style="margin-top:16px"><div class="card stat">參與人數<b>${n}</b></div><div class="card stat">平均完成情境<b>${avgDone}<small style="font-size:14px"> / ${total}</small></b></div>
+    <div class="card stat">平均成功率<b>${avgPct}</b></div><div class="card stat">全部完成<b>${full}<small style="font-size:14px"> 人</small></b></div></div>
+  <div class="card" style="margin-top:16px"><div class="row between"><h2>學員明細（${n}）</h2><button class="soft" id="chCsv" ${n ? "" : "disabled"}>⬇ 匯出 CSV</button></div>
+    <div class="scroll-x"><table class="tbl"><thead><tr><th>姓名</th><th>群組</th><th title="完成的情境數（共 ${total} 個）">完成情境</th><th title="各情境最佳成功率的平均">平均成功率</th><th title="80% 以上 3 顆、55% 以上 2 顆、其餘 1 顆">星星</th><th>挑戰次數</th><th>最近更新</th><th></th></tr></thead><tbody>
+    ${rows.map(r => `<tr><td>${nameOf(r)}</td>
+      <td>${r.group_id ? `<span class="pill" style="background:var(--brand)">${esc(gname(r.group_id))}</span>` : `<span class="muted small">${r.user_name ? "未分組" : "-"}</span>`}</td>
+      <td><b>${r.done}</b> / ${total}</td><td><b>${r.avg}%</b></td><td class="small">${r.stars} / ${total * 3} ★</td><td>${r.tries}</td>
+      <td class="small">${new Date(r.updated_at).toLocaleString("zh-TW")}</td>
+      <td><button class="danger sm" data-chdel="${esc(r.client_id)}">刪除</button></td></tr>`).join("") || `<tr><td colspan="8" class="muted">這個範圍目前沒有挑戰紀錄</td></tr>`}</tbody></table></div></div>`;
+  $$("[data-cg]").forEach(b => b.onclick = () => { chGroup = b.dataset.cg; vChStats(); });
+  $$("[data-chdel]").forEach(b => b.onclick = () => { const r = rows.find(x => x.client_id === b.dataset.chdel);
+    if (confirm(`確定刪除「${r.user_name || "未做測評的學員"}」的全部情境挑戰紀錄？（測評結果不受影響）此動作無法復原。`)) busy(b, async () => { await A("admin_delete_challenge", { p_client: r.client_id }); toast("已刪除"); vChStats(); }); });
+  $("#chCsv").onclick = () => {
+    const head = ["姓名", "群組", `完成情境數(/${total})`, "平均成功率(%)", `星星(/${total * 3})`, "挑戰次數", "最近更新"];
+    const body = rows.map(r => [r.user_name || "未做測評#" + r.client_id.slice(0, 6), gname(r.group_id), r.done, r.avg, r.stars, r.tries, new Date(r.updated_at).toLocaleString("zh-TW")]);
+    const csv = [head, ...body].map(l => l.map(c => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\r\n");
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv" })); a.download = "disc_challenges.csv"; a.click();
+  };
+}
+const CH_TOTAL = 12; // 情境總數（前台 challenge-data.js 的 CH_SCENARIOS）
 
 /* ---------- 啟動 ---------- */
 (async () => {

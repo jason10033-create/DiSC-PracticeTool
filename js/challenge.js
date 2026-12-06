@@ -71,28 +71,29 @@ function chMenu() {
   // 進度格：12 格（3 關係 × 4 風格），只顯示星星，不顯示情境標題
   const dots = CH_REL_ORDER.map(rel => `<div class="ch-prog-row"><span>${CH_REL[rel].label}</span>${TYPES.map(t => { const sc = CH_SCENARIOS.find(s => s.type === t && s.rel === rel), n = starsOf(sc);
     return `<i class="ch-prog-dot t-${t}${n ? " on" : ""}" title="${CH_REL[rel].label}・${TLABEL[t]} 型：${n ? n + " 顆星" : "尚未挑戰"}">${n ? "★".repeat(n) : TLABEL[t]}</i>`; }).join("")}</div>`).join("");
+  const T = getChallengeCfg(SITE).text; // 後台「彈性調適 → 情境挑戰設定」可調整的文字
   const opt = (v, label, sel) => `<option value="${v}"${sel === v ? " selected" : ""}>${label}</option>`;
   $("#adaptBody").innerHTML = `
     <div class="card ch-hero">
       <div class="ch-hero-mk" aria-hidden="true">${TYPES.map(t => chAv(t, "sm")).join("")}</div>
-      <div class="ch-hero-txt"><h2>🎮 情境挑戰</h2>
-        <p class="muted">走進 12 個科技業職場的真實場景，和四種風格的同事、主管、部屬對話。每回合選出最合適的說法，看看你能不能說服對方！</p>
+      <div class="ch-hero-txt"><h2>${esc(T.heroTitle)}</h2>
+        <p class="muted ch-pre">${esc(T.heroDesc)}</p>
         <div class="ch-stats"><span><b>${done.length}</b> / ${CH_SCENARIOS.length} 已挑戰</span><span><b>${stars}</b> / ${CH_SCENARIOS.length * 3} ★</span><span>平均最佳成功率 <b>${done.length ? avg + "%" : "—"}</b></span></div>
         <div class="ch-prog" aria-label="各情境的星等">${dots}</div></div>
     </div>
     <div class="grid c2" style="margin-top:16px">
-      <button class="card ch-mode${chPickOpen === "random" ? " on" : ""}" id="chRandom" aria-expanded="${chPickOpen === "random"}" aria-controls="chRand"><span class="ch-mode-ic">🎲</span><b>隨機挑戰</b></button>
-      <button class="card ch-mode${chPickOpen === "pick" ? " on" : ""}" id="chPickBtn" aria-expanded="${chPickOpen === "pick"}" aria-controls="chPick"><span class="ch-mode-ic">🎯</span><b>選擇挑戰</b></button>
+      <button class="card ch-mode${chPickOpen === "random" ? " on" : ""}" id="chRandom" aria-expanded="${chPickOpen === "random"}" aria-controls="chRand"><span class="ch-mode-ic">🎲</span><b>${esc(T.randBtn)}</b></button>
+      <button class="card ch-mode${chPickOpen === "pick" ? " on" : ""}" id="chPickBtn" aria-expanded="${chPickOpen === "pick"}" aria-controls="chPick"><span class="ch-mode-ic">🎯</span><b>${esc(T.pickBtn)}</b></button>
     </div>
     <div class="card ch-picker" id="chRand" ${chPickOpen === "random" ? "" : "hidden"}>
-      <h2 style="margin-top:0">🎲 隨機挑戰</h2>
-      <p class="muted">隨機抽一個情境，而且<b>不告訴你對方是哪一型</b>！只能從行為線索判斷，結算時才揭曉。</p>
-      <p class="muted small">會優先抽你還沒挑戰過的情境；進入前可以先猜猜對方的風格。</p>
+      <h2 style="margin-top:0">${esc(T.randTitle)}</h2>
+      <p class="muted ch-pre">${esc(T.randDesc)}</p>
+      ${T.randNote.trim() ? `<p class="muted small ch-pre">${esc(T.randNote)}</p>` : ""}
       <div class="imm-gorow" style="margin-top:8px"><button class="imm-go" id="chRandGo">進入情境</button></div>
     </div>
     <div class="card ch-picker" id="chPick" ${chPickOpen === "pick" ? "" : "hidden"}>
-      <h2 style="margin-top:0">🎯 選擇挑戰</h2>
-      <p class="muted">自己選擇關係與對方的風格，針對想加強的情況練習。</p>
+      <h2 style="margin-top:0">${esc(T.pickTitle)}</h2>
+      <p class="muted ch-pre">${esc(T.pickDesc)}</p>
       <div class="ch-selects">
         <label>你和對方的關係<select id="chSelRel">${opt("", "請選擇關係", chPickSel.rel)}${CH_REL_ORDER.map(r => opt(r, `${CH_REL[r].label}（${CH_REL[r].hint}）`, chPickSel.rel)).join("")}</select></label>
         <label>對方的風格<select id="chSelType">${opt("", "請選擇風格", chPickSel.type)}${TYPES.map(t => opt(t, chTypeName(t), chPickSel.type)).join("")}</select></label>
@@ -156,10 +157,8 @@ function chBrief(sc, mode) {
       <div class="ch-sec"><h3>📋 前情提要</h3><p>${esc(sc.brief)}</p></div>
       <div class="ch-sec"><h3>🔎 對方給人的感覺</h3><p>${esc(sc.cues)}</p></div>
       <div class="ch-sec goal"><h3>🎯 你的目標</h3><p>${esc(sc.goal)}</p></div>
-      <p class="small muted">共 ${sc.rounds.length} 回合：${sc.rounds.map(r => r.stage).join(" → ")}。每回合從選項中選出你覺得最合適的說法，對話結束後才揭曉結果。</p>
       ${mystery ? `<div class="ch-ident" id="chIdent"><h3>🕵️ 先猜猜看：${esc(sc.npc.name)} 最可能是哪一型？</h3>
-        <div class="ch-ident-btns">${TYPES.map(t => `<button class="chip t-${t}" data-id="${t}" aria-pressed="false">${chTypeName(t)}</button>`).join("")}</div>
-        <p class="small muted" style="margin:10px 0 0">答案在結算時揭曉；也可以不猜，直接開始。</p></div>` : ""}
+        <div class="ch-ident-btns">${TYPES.map(t => `<button class="chip t-${t}" data-id="${t}" aria-pressed="false">${chTypeName(t)}</button>`).join("")}</div></div>` : ""}
       <div class="imm-gorow"><button class="imm-go" id="chGo">開始對話</button></div>
     </div></div>`;
   window.scrollTo({ top: 0, behavior: "instant" });
@@ -169,9 +168,15 @@ function chBrief(sc, mode) {
     guess = guess === b.dataset.id ? null : b.dataset.id;
     $$("#chIdent [data-id]").forEach(x => { x.classList.toggle("on", x.dataset.id === guess); x.setAttribute("aria-pressed", x.dataset.id === guess); });
   });
-  $("#chGo").onclick = () => chStart(sc, mode, guess);
+  $("#chGo").onclick = async e => {
+    e.target.disabled = true;
+    ChMusic.start(getChallengeCfg(SITE).music); // 在點擊當下啟動，瀏覽器才允許播放聲音
+    await chCurtain("start", sc, mystery);
+    if (!$("#chGo")) return; // 過場期間已離開這個畫面
+    chStart(sc, mode, guess);
+  };
 }
-function chExitToMenu() { setImm(false); chRun = null; adaptTab = "challenge"; renderAdapt(); }
+function chExitToMenu() { ChMusic.stop(); chCurtainOff(); setImm(false); chRun = null; adaptTab = "challenge"; renderAdapt(); }
 
 /* ---------- 對話 ---------- */
 function chStart(sc, mode, guess) {
@@ -180,7 +185,7 @@ function chStart(sc, mode, guess) {
   app.innerHTML = `<div class="ch-wrap ch-play">
     <div class="ch-top"><a class="imm-exit" href="#" id="chExit">離開</a>
       <div class="ch-steps" id="chSteps">${sc.rounds.map((r, i) => `<span class="ch-step${i === 0 ? " now" : ""}">${esc(r.stage)}</span>`).join("")}</div>
-      <span class="pill" style="background:var(--muted)">${CH_REL[sc.rel].label}</span></div>
+      <span class="pill" style="background:var(--muted)">${CH_REL[sc.rel].label}</span>${chMusicBtn()}</div>
     <div class="imm-card ch-card t-${ct}">
       <div class="ch-head">
         <div class="ch-av mood-ok" id="chAv">${chAv(t, "md", mystery)}<span class="ch-emo" id="chEmo"></span></div>
@@ -192,6 +197,7 @@ function chStart(sc, mode, guess) {
       <div class="ch-ask" id="chAsk"></div>
     </div></div>`;
   window.scrollTo({ top: 0, behavior: "instant" });
+  chBindMusicBtn();
   $("#chExit").onclick = e => { e.preventDefault(); if (confirm("離開後，這次的對話不會留下紀錄，確定要離開嗎？")) chExitToMenu(); };
   chRound();
 }
@@ -239,7 +245,13 @@ async function chAnswer(o) {
   const ask = $("#chAsk");
   ask.innerHTML = `<div class="ch-end"><p class="muted">— 對話結束 —</p><button class="imm-go" id="chResult">查看結果</button></div>`;
   chScroll(ask);
-  $("#chResult").onclick = () => chFinish();
+  $("#chResult").onclick = async e => {
+    e.target.disabled = true;
+    ChMusic.stop(2200);
+    await chCurtain("result", sc, r.mystery);
+    if (chRun !== r) return; // 過場期間已離開
+    chFinish();
+  };
 }
 function chSetMood(m, s) {
   const r = chRun, av = $("#chAv"); if (!av) return;
@@ -248,6 +260,46 @@ function chSetMood(m, s) {
   $("#chEmo").textContent = CH_MOOD[m].emo;
   $("#chMoodLbl").textContent = CH_MOOD[m].label;
   const bar = $("#chTrust"); bar.style.width = r.trust + "%"; bar.className = r.trust >= 65 ? "hi" : r.trust < 35 ? "lo" : "";
+}
+
+/* ---------- 音樂開關（對話畫面上方）---------- */
+function chMusicBtn() {
+  if (!ChMusic.available(getChallengeCfg(SITE).music)) return "";
+  const on = ChMusic.userOn();
+  return `<button class="ch-music${on ? " on" : ""}" id="chMusic" type="button" aria-pressed="${on}" title="${on ? "關閉背景音樂" : "開啟背景音樂"}"><span class="ic">${on ? "🔊" : "🔇"}</span><span>音樂</span></button>`;
+}
+function chBindMusicBtn() {
+  const b = $("#chMusic"); if (!b) return;
+  b.onclick = () => { const on = ChMusic.toggle(); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); b.title = on ? "關閉背景音樂" : "開啟背景音樂"; $(".ic", b).textContent = on ? "🔊" : "🔇"; };
+}
+// 用瀏覽器上一頁或站內連結離開時，也要停止音樂、收起過場
+window.addEventListener("hashchange", () => { ChMusic.stop(300); chCurtainOff(); chRun = null; });
+
+/* ---------- 過場動畫（約 2.5 秒）：按「開始對話」後、按「查看結果」後 ---------- */
+function chCurtainOff() { const el = $("#chCurtain"); if (el) el.remove(); }
+function chCurtain(kind, sc, mystery) {
+  chCurtainOff();
+  const t = mystery ? "X" : sc.type;
+  const el = document.createElement("div");
+  el.id = "chCurtain"; el.className = `ch-curtain ${kind} t-${t}`; el.setAttribute("role", "status");
+  el.innerHTML = kind === "start"
+    ? `<div class="ch-cur-in"><p class="ch-cur-kicker">${CH_REL[sc.rel].label}・${sc.rounds.length} 回合</p>
+        <div class="ch-cur-av">${chAv(sc.type, "lg", mystery)}</div>
+        <h2 class="ch-cur-title">${esc(sc.title)}</h2>
+        <p class="ch-cur-sub">${esc(sc.npc.name)} 已經就位，對話即將開始…</p>
+        <div class="ch-cur-bar"><i></i></div></div>`
+    : `<div class="ch-cur-in"><p class="ch-cur-kicker">對話結束</p>
+        <div class="ch-cur-dial"><span></span><span></span><span></span></div>
+        <h2 class="ch-cur-title">結算中</h2>
+        <p class="ch-cur-sub">正在計算 ${esc(sc.npc.name)} 被你說服的機率…</p>
+        <div class="ch-cur-bar"><i></i></div></div>`;
+  const ms = reduceMotion() ? 900 : 2500;
+  el.style.setProperty("--dur", ms + "ms");
+  document.body.appendChild(el);
+  return new Promise(res => setTimeout(() => {
+    if (!el.isConnected) return res();
+    el.classList.add("out"); setTimeout(() => { el.remove(); res(); }, reduceMotion() ? 0 : 380);
+  }, ms));
 }
 
 /* ---------- 結算 ---------- */

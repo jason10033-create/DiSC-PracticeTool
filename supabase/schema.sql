@@ -338,6 +338,30 @@ begin
   delete from disc_results where id = p_id;
 end $function$;
 
+-- 後台「彈性調適 → 情境挑戰紀錄」：每位有玩挑戰的學員一列（有做過測評的會帶出姓名與群組）
+create or replace function public.admin_list_challenges(pw text)
+ returns jsonb language plpgsql security definer set search_path to 'public'
+as $function$
+begin
+  perform public._admin_guard(pw);
+  return coalesce((select jsonb_agg(jsonb_build_object(
+      'client_id', c.client_id, 'done', c.n, 'avg', c.avg, 'tries', c.tries, 'updated_at', c.last,
+      'stars', c.stars, 'user_name', r.user_name, 'group_id', r.group_id) order by c.last desc)
+    from (select client_id, count(*)::int as n, round(avg(best))::int as avg, sum(tries)::int as tries, max(updated_at) as last,
+            sum(case when best >= 80 then 3 when best >= 55 then 2 else 1 end)::int as stars
+          from challenge_records group by client_id) c
+    left join disc_results r on r.client_id = c.client_id), '[]'::jsonb);
+end $function$;
+
+-- 刪除某位學員的全部情境挑戰紀錄
+create or replace function public.admin_delete_challenge(pw text, p_client text)
+ returns void language plpgsql security definer set search_path to 'public'
+as $function$
+begin
+  perform public._admin_guard(pw);
+  delete from challenge_records where client_id = p_client;
+end $function$;
+
 create or replace function public.admin_list_groups(pw text)
  returns setof result_groups language plpgsql security definer set search_path to 'public'
 as $function$

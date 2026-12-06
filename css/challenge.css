@@ -180,3 +180,38 @@ details.ch-rev[open] > summary { border-bottom:1px solid var(--line); }
 .ch-rev-mine { margin-top:10px; padding-top:8px; border-top:1px dashed var(--line); font-size:13px; color:var(--muted); }
 .ch-rev-mine p { margin:2px 0; line-height:1.6; }
 @media (max-width:560px) { details.ch-rev > summary { flex-wrap:wrap; } .ch-rev-ask { flex-basis:100%; order:3; } }
+
+/* ---------- 後台可編輯的文字：保留換行 ---------- */
+.ch-pre { white-space:pre-line; }
+
+/* ---------- 音樂開關 ---------- */
+.ch-music { display:inline-flex; align-items:center; gap:4px; padding:6px 12px; border-radius:99px; font-size:13px; background:var(--surface2); color:var(--muted); border:1px solid var(--line); box-shadow:none; }
+.ch-music.on { color:var(--text); border-color:var(--brand); background:color-mix(in srgb,var(--brand) 12%,var(--surface)); }
+.ch-music .ic { font-size:15px; line-height:1; }
+@media (max-width:560px) { .ch-music > span:not(.ic) { display:none; } }
+
+/* ---------- 過場動畫 ---------- */
+.ch-curtain { position:fixed; inset:0; z-index:200; display:grid; place-items:center; padding:24px; text-align:center; color:#fff;
+  background:radial-gradient(circle at 50% 40%, color-mix(in srgb,var(--c) 55%,#141a2e), #0d1120 72%); animation:chCurIn .35s ease both; }
+.ch-curtain.t-X { background:radial-gradient(circle at 50% 40%, #3a4160, #0d1120 72%); }
+.ch-curtain.out { animation:chCurOut .38s ease both; }
+.ch-cur-in { max-width:520px; }
+.ch-cur-kicker { margin:0 0 14px; letter-spacing:.3em; font-size:13px; opacity:.75; animation:chCurUp .6s .1s both; }
+.ch-cur-av { display:inline-block; animation:chCurPop .7s .25s cubic-bezier(.2,1.4,.4,1) both; filter:drop-shadow(0 12px 30px rgba(0,0,0,.45)); }
+.ch-cur-av .ch-letter { width:96px; height:96px; font-size:44px; }
+.ch-cur-title { margin:16px 0 6px; font-size:clamp(24px,5vw,34px); color:#fff; letter-spacing:.06em; animation:chCurUp .6s .55s both; }
+.ch-cur-sub { margin:0 0 22px; opacity:.85; animation:chCurUp .6s .8s both; }
+.ch-cur-bar { width:min(280px,70vw); height:4px; margin:0 auto; border-radius:99px; background:rgba(255,255,255,.18); overflow:hidden; }
+.ch-cur-bar i { display:block; height:100%; width:100%; transform-origin:left; background:linear-gradient(90deg,var(--D),var(--I),var(--S),var(--C)); animation:chCurBar var(--dur,2500ms) linear both; }
+.ch-cur-dial { display:flex; justify-content:center; gap:12px; margin:8px 0 4px; }
+.ch-cur-dial span { width:18px; height:18px; border-radius:50%; background:var(--D); animation:chCurDot 1s ease-in-out infinite; }
+.ch-cur-dial span:nth-child(2) { background:var(--I); animation-delay:.15s; } .ch-cur-dial span:nth-child(3) { background:var(--S); animation-delay:.3s; }
+.ch-curtain.result .ch-cur-title::after { content:""; display:inline-block; width:1.2em; text-align:left; animation:chCurEll 1.2s steps(4) infinite; }
+@keyframes chCurIn { from { opacity:0; } to { opacity:1; } }
+@keyframes chCurOut { to { opacity:0; transform:scale(1.04); } }
+@keyframes chCurUp { from { opacity:0; transform:translateY(14px); } to { opacity:1; transform:none; } }
+@keyframes chCurPop { from { opacity:0; transform:scale(.4) rotate(-8deg); } to { opacity:1; transform:none; } }
+@keyframes chCurBar { from { transform:scaleX(0); } to { transform:scaleX(1); } }
+@keyframes chCurDot { 0%,100% { transform:translateY(0); opacity:.5; } 50% { transform:translateY(-14px); opacity:1; } }
+@keyframes chCurEll { 0% { content:""; } 25% { content:"．"; } 50% { content:"．．"; } 75% { content:"．．．"; } }
+@media (prefers-reduced-motion:reduce) { .ch-curtain, .ch-curtain * { animation-duration:.01ms !important; animation-iteration-count:1 !important; } }

@@ -86,6 +86,32 @@ function renderBlock(b) {
   }
 }
 
+/* 彈性調適「情境挑戰」：選單頁（進入情境前）的文字與對話背景音樂（site_content 的 challenge）。
+   沒改過的欄位沿用這裡的預設文字。music.mode：builtin（內建配樂）／custom（後台上傳的音樂 url）／off（不播放） */
+const CH_TEXT_DEF = {
+  heroTitle: "🎮 情境挑戰",
+  heroDesc: "走進 12 個科技業職場的真實場景，和四種風格的同事、主管、部屬對話。每回合選出最合適的說法，看看你能不能說服對方！",
+  randBtn: "隨機挑戰",
+  randTitle: "🎲 隨機挑戰",
+  randDesc: "隨機抽一個情境，而且不告訴你對方是哪一型！只能從行為線索判斷，結算時才揭曉。",
+  randNote: "會優先抽你還沒挑戰過的情境；進入前可以先猜猜對方的風格。",
+  pickBtn: "選擇挑戰",
+  pickTitle: "🎯 選擇挑戰",
+  pickDesc: "自己選擇關係與對方的風格，針對想加強的情況練習。"
+};
+const CH_TEXT_FIELDS = [
+  ["heroTitle", "頁面標題", 1], ["heroDesc", "頁面說明", 3],
+  ["randBtn", "「隨機挑戰」按鈕文字", 1], ["randTitle", "隨機挑戰：說明區標題", 1], ["randDesc", "隨機挑戰：說明文字", 3], ["randNote", "隨機挑戰：補充說明（小字）", 2],
+  ["pickBtn", "「選擇挑戰」按鈕文字", 1], ["pickTitle", "選擇挑戰：說明區標題", 1], ["pickDesc", "選擇挑戰：說明文字", 3]
+];
+function getChallengeCfg(site) {
+  const c = (site && site.challenge) || {}, t = c.text || {}, m = c.music || {};
+  const text = Object.fromEntries(Object.keys(CH_TEXT_DEF).map(k => [k, typeof t[k] === "string" && t[k].trim() ? t[k] : CH_TEXT_DEF[k]]));
+  const mode = ["builtin", "custom", "off"].includes(m.mode) ? m.mode : "builtin";
+  const vol = Math.min(100, Math.max(5, Math.round(+m.volume) || 50));
+  return { text, music: { mode: mode === "custom" && !safeUrl(m.url) ? "builtin" : mode, url: m.url || "", name: m.name || "", volume: vol } };
+}
+
 /* 彈性調適「基本應對原則」頁的教材圖片區（site_content 的 adapt_images）：{ title, items:[{ url, caption, width, align, for }] }
    for＝"all"（每一型都顯示）或 D／I／S／C（只在選到該風格時顯示）；width／align 與教材圖片區塊相同。t＝目前選到的風格（尚未選＝null） */
 const ADAPT_IMG_TITLE = "補充教材";
