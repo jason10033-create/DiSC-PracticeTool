@@ -385,6 +385,9 @@ async function vResults() {
   const cur = groups.find(g => g.id === resGroup);
   const filters = [["all", "全部"], ["none", "未分組"], ...groups.map(g => [g.id, g.name])];
   const rateText = r => r.accuracy_feedback || `<span class="muted">-</span>`;
+  // 情境挑戰（彈性調適）：完成的情境數與平均最佳成功率
+  const chDoneText = r => r.challenge_done ? `<b>${r.challenge_done}</b> / 12` : `<span class="muted">-</span>`;
+  const chAvgText = r => r.challenge_done ? `<b>${r.challenge_avg}%</b>` : `<span class="muted">-</span>`;
   $("#view").innerHTML = `<div class="card"><h2>填答者群組</h2>
     <div class="row" style="gap:8px">${filters.map(([id, name]) => `<button class="${resGroup === id ? "" : "ghost"} sm" data-filter="${esc(id)}">${esc(name)}（${count(id)}）</button>`).join("")}</div>
     <div class="row" style="gap:8px;margin-top:14px"><input type="text" id="gNew" placeholder="新群組名稱，例如：11/16 課程群組" maxlength="40" style="max-width:280px"><button id="gAdd" class="soft">＋ 新增群組</button></div>
@@ -393,12 +396,12 @@ async function vResults() {
     <div class="row" style="gap:8px;margin:8px 0"><span class="small muted" id="selCount">已勾選 0 位</span>
       <select id="bulkGroup" style="max-width:240px"><option value="__" selected disabled>選擇要移入的群組…</option><option value="">未分組（移出群組）</option>${groups.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join("")}</select>
       <button class="soft sm" id="bulkMove" disabled>移入群組</button></div>
-    <div class="scroll-x"><table class="tbl"><thead><tr><th><input type="checkbox" id="selAll" aria-label="全選"></th><th>姓名</th><th>群組</th><th>風格</th><th>D</th><th>i</th><th>S</th><th>C</th><th>準確度回饋</th><th>填答時間</th><th></th></tr></thead><tbody>
+    <div class="scroll-x"><table class="tbl"><thead><tr><th><input type="checkbox" id="selAll" aria-label="全選"></th><th>姓名</th><th>群組</th><th>風格</th><th>D</th><th>i</th><th>S</th><th>C</th><th>準確度回饋</th><th title="情境挑戰：完成的情境數（共 12 個）">情境挑戰</th><th title="完成情境的最佳成功率平均">平均成功率</th><th>填答時間</th><th></th></tr></thead><tbody>
     ${rows.map(r => `<tr><td><input type="checkbox" data-sel="${r.id}"></td><td><b>${esc(r.user_name)}</b></td>
       <td>${r.group_id ? `<span class="pill" style="background:var(--brand)">${esc(gname(r.group_id))}</span>` : `<span class="muted small">未分組</span>`}</td>
       <td>${(() => { const x = resultStyle(r); return x.kind === "old" ? `<span class="muted small">舊版</span>` : `<span class="pill ${x.cls}" ${x.st}>${esc(x.label)}</span>`; })()}</td>
-      <td>${r.score_d}</td><td>${r.score_i}</td><td>${r.score_s}</td><td>${r.score_c}</td><td class="small">${rateText(r)}</td><td class="small">${new Date(r.created_at).toLocaleString("zh-TW")}</td>
-      <td><button class="danger sm" data-del="${r.id}">刪除</button></td></tr>`).join("") || `<tr><td colspan="11" class="muted">這個範圍目前沒有填答者</td></tr>`}</tbody></table></div></div>`;
+      <td>${r.score_d}</td><td>${r.score_i}</td><td>${r.score_s}</td><td>${r.score_c}</td><td class="small">${rateText(r)}</td><td class="small">${chDoneText(r)}</td><td class="small">${chAvgText(r)}</td><td class="small">${new Date(r.created_at).toLocaleString("zh-TW")}</td>
+      <td><button class="danger sm" data-del="${r.id}">刪除</button></td></tr>`).join("") || `<tr><td colspan="13" class="muted">這個範圍目前沒有填答者</td></tr>`}</tbody></table></div></div>`;
   // --- 群組管理 ---
   $$("[data-filter]").forEach(b => b.onclick = () => { resGroup = b.dataset.filter; vResults(); });
   $("#gAdd").onclick = e => busy(e.target, async () => {
@@ -427,8 +430,8 @@ async function vResults() {
   // --- 刪除單筆／匯出 ---
   $$("[data-del]").forEach(b => b.onclick = () => { const r = rows.find(x => x.id === b.dataset.del); if (confirm(`確定刪除「${r.user_name}」的測評結果？此動作無法復原。`)) busy(b, async () => { await A("admin_delete_result", { p_id: b.dataset.del }); toast("已刪除"); vResults(); }); });
   $("#csv").onclick = () => {
-    const head = ["姓名", "群組", "風格", "主型", "輔型", "D", "i", "S", "C", "準確度回饋(1-5)", "填答時間"];
-    const body = rows.map(r => { const x = resultStyle(r); return [r.user_name, gname(r.group_id), x.kind === "old" ? "" : x.label, r.primary_types[0], r.primary_types[1] || "", r.score_d, r.score_i, r.score_s, r.score_c, r.accuracy_feedback || "", new Date(r.created_at).toLocaleString("zh-TW")]; });
+    const head = ["姓名", "群組", "風格", "主型", "輔型", "D", "i", "S", "C", "準確度回饋(1-5)", "情境挑戰完成數(/12)", "情境挑戰平均成功率(%)", "填答時間"];
+    const body = rows.map(r => { const x = resultStyle(r); return [r.user_name, gname(r.group_id), x.kind === "old" ? "" : x.label, r.primary_types[0], r.primary_types[1] || "", r.score_d, r.score_i, r.score_s, r.score_c, r.accuracy_feedback || "", r.challenge_done || 0, r.challenge_done ? r.challenge_avg : "", new Date(r.created_at).toLocaleString("zh-TW")]; });
     const csv = [head, ...body].map(l => l.map(c => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\r\n");
     const scope = resGroup === "all" ? "" : "_" + (resGroup === "none" ? "未分組" : gname(resGroup)).replace(/[\\/:*?"<>|]/g, "-");
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv" })); a.download = `disc_results${scope}.csv`; a.click();

@@ -125,9 +125,22 @@ create table if not exists public.disc_results (
 
 create index if not exists disc_results_group_idx on public.disc_results using btree (group_id);
 
+-- 情境挑戰紀錄：每位學員（client_id）× 每個情境一列，只存最佳成功率與挑戰次數
+create table if not exists public.challenge_records (
+  client_id text not null,
+  scenario_id text not null,
+  best smallint not null,
+  tries integer not null default 1,
+  updated_at timestamp with time zone default now() not null,
+  constraint challenge_records_pkey primary key (client_id, scenario_id),
+  constraint challenge_records_scenario_check check (scenario_id ~ '^(down|up|peer)-[DISC]$'),
+  constraint challenge_records_best_check check (best >= 0 and best <= 100),
+  constraint challenge_records_tries_check check (tries >= 1)
+);
+
 -- ---------------------------------------------------------------------
 -- Row Level Security：全部開啟；前台只開放讀取公開內容
--- （app_config、disc_results、result_groups 沒有任何 policy → 前台完全無法直接讀寫，只能走 RPC）
+-- （app_config、disc_results、result_groups、challenge_records 沒有任何 policy → 前台完全無法直接讀寫，只能走 RPC）
 -- ---------------------------------------------------------------------
 alter table public.app_config         enable row level security;
 alter table public.questions          enable row level security;
@@ -137,6 +150,7 @@ alter table public.adapt_content      enable row level security;
 alter table public.site_content       enable row level security;
 alter table public.result_groups      enable row level security;
 alter table public.disc_results       enable row level security;
+alter table public.challenge_records  enable row level security;
 
 create policy "public read questions"          on public.questions          for select to anon using (true);
 create policy "public read article categories" on public.article_categories for select to anon using (true);
@@ -224,6 +238,28 @@ begin
     'updated_at', r.updated_at, 'accuracy_feedback', r.accuracy_feedback);
 end $function$;
 
+-- 前台：送出這位學員所有情境的最佳成績（{ "down-D": { "best": 81, "tries": 2 }, ... }），只會往上更新
+create or replace function public.submit_challenge(p_client text, p_items jsonb)
+ returns void language plpgsql security definer set search_path to 'public'
+as $function$
+declare k text; v jsonb; b int; t int;
+begin
+  if p_client is null or char_length(p_client) < 8 or char_length(p_client) > 100 then raise exception 'invalid client'; end if;
+  if jsonb_typeof(p_items) <> 'object' then raise exception 'invalid items'; end if;
+  for k, v in select * from jsonb_each(p_items) limit 20 loop
+    continue when k !~ '^(down|up|peer)-[DISC]$' or jsonb_typeof(v) <> 'object';
+    b := least(greatest(coalesce((v->>'best')::numeric, 0), 0), 100)::int;
+    t := least(greatest(coalesce((v->>'tries')::numeric, 1), 1), 10000)::int;
+    insert into challenge_records (client_id, scenario_id, best, tries, updated_at)
+    values (p_client, k, b, t, now())
+    on conflict (client_id, scenario_id) do update set
+      best = greatest(challenge_records.best, excluded.best),
+      tries = greatest(challenge_records.tries, excluded.tries),
+      updated_at = now()
+    where excluded.best > challenge_records.best or excluded.tries > challenge_records.tries;
+  end loop;
+end $function$;
+
 -- 結果準確度回饋（1–5 分，每次測驗限填一次）
 create or replace function public.submit_feedback(p_client text, p_rating integer)
  returns void language plpgsql security definer set search_path to 'public'
@@ -288,13 +324,19 @@ create or replace function public.admin_list_results(pw text)
 as $function$
 begin
   perform public._admin_guard(pw);
-  return coalesce((select jsonb_agg(to_jsonb(r) - 'answers' order by r.created_at desc) from disc_results r), '[]'::jsonb);
+  return coalesce((select jsonb_agg((to_jsonb(r) - 'answers') || jsonb_build_object('challenge_done', coalesce(c.n, 0), 'challenge_avg', c.avg) order by r.created_at desc)
+    from disc_results r
+    left join (select client_id, count(*)::int as n, round(avg(best))::int as avg from challenge_records group by client_id) c on c.client_id = r.client_id), '[]'::jsonb);
 end $function$;
 
 create or replace function public.admin_delete_result(pw text, p_id uuid)
  returns void language plpgsql security definer set search_path to 'public'
 as $function$
-begin perform public._admin_guard(pw); delete from disc_results where id = p_id; end $function$;
+begin
+  perform public._admin_guard(pw);
+  delete from challenge_records where client_id = (select client_id from disc_results where id = p_id);
+  delete from disc_results where id = p_id;
+end $function$;
 
 create or replace function public.admin_list_groups(pw text)
  returns setof result_groups language plpgsql security definer set search_path to 'public'
