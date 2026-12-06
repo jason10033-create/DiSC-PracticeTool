@@ -362,7 +362,14 @@ async function selfResult(r, saved, demo, reveal) {
 
 /* ---------- 03 識別他人 ---------- */
 let othersRun = null;
-async function othersPage() {
+/* 入口：心態準備 → 選擇「快速判斷」或「詳細識別」（others-quick.js）。影片示範頁（DEMO）與找不到新流程時，維持原本的詳細識別開頭 */
+function othersPage() {
+  if (window.DEMO || typeof othersMindset !== "function") return othersDetail();
+  return othersMindset();
+}
+/* 詳細識別：原本的開頭說明＋逐題作答（10 題），內容與操作完全不變 */
+async function othersDetail() {
+  setImm(false);
   const I = getIntro(SITE, "others");
   app.innerHTML = `<div class="narrow" style="margin:auto">${back()}<div class="card">${introHtml(I)}
     <div class="row between" style="margin-top:16px"><span></span><button id="go">${esc(I.startBtn)}</button></div></div></div>`;
@@ -397,7 +404,7 @@ function othersResult() {
   app.innerHTML = `<div class="narrow" style="margin:auto">${back()}<div class="card">
     ${html}
     <div class="row between" style="margin-top:16px"><button class="ghost" id="redo">重新識別另一個人</button><a class="btn" href="#/adapt">用「風格應對神器」找出相處之道 →</a></div></div></div>`;
-  $("#redo").onclick = othersPage;
+  $("#redo").onclick = () => typeof othersChoose === "function" && !window.DEMO ? othersChoose() : othersDetail();
 }
 
 /* ---------- 04 彈性調適 ---------- */
