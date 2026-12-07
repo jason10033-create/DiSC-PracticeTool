@@ -38,13 +38,29 @@ button.qj-bk:hover { color:var(--text); transform:none; box-shadow:none; backgro
 .qj-h .qj-opt .mk { --base:clamp(70px,17vh,140px); }
 
 /* 中間圓球與箭頭 */
-.qj-core { display:flex; align-items:center; justify-content:center; gap:clamp(6px,1.4vh,12px); }
+.qj-core { display:flex; align-items:center; justify-content:center; gap:4px; }
 .qj-v .qj-core { flex-direction:column; }
 .qj-hub { flex:none; width:clamp(104px,18vh,152px); aspect-ratio:1; border-radius:50%; display:grid; place-items:center; text-align:center; padding:8px;
   font-weight:900; font-size:clamp(14px,2.4vh,19px); line-height:1.4; letter-spacing:.04em; color:var(--brand-ink);
   background:radial-gradient(circle at 30% 24%, color-mix(in srgb, var(--brand) 70%, #fff), var(--brand) 70%);
   border:5px solid color-mix(in srgb, #fff 85%, transparent); box-shadow:0 14px 34px color-mix(in srgb, var(--brand) 36%, transparent); }
-.qj-arrow { font-size:clamp(16px,2.6vh,24px); color:var(--muted); line-height:1; }
+/* 方向箭頭：又粗又長，箭頭從圓球出發、朝向選項，尾端漸層淡入圓球 */
+.qj-arrow { position:relative; flex:none; display:block; --al:clamp(46px,11.5vh,130px); --ac:var(--brand); }
+.qj-arrow.up, .qj-arrow.down { width:34px; height:var(--al); }
+.qj-arrow.left, .qj-arrow.right { height:34px; width:calc(var(--al) * 1.5); }
+.qj-arrow::before, .qj-arrow::after { content:""; position:absolute; }
+.qj-arrow::after { width:0; height:0; border:17px solid transparent; }
+.qj-arrow::before { border-radius:5px; }
+.qj-arrow.up::before, .qj-arrow.down::before { left:12px; width:10px; }
+.qj-arrow.left::before, .qj-arrow.right::before { top:12px; height:10px; }
+.qj-arrow.up::before { top:18px; bottom:0; background:linear-gradient(to top, transparent, var(--ac)); }
+.qj-arrow.up::after { top:0; left:0; border-bottom:24px solid var(--ac); border-top:0; }
+.qj-arrow.down::before { top:0; bottom:18px; background:linear-gradient(to bottom, transparent, var(--ac)); }
+.qj-arrow.down::after { bottom:0; left:0; border-top:24px solid var(--ac); border-bottom:0; }
+.qj-arrow.left::before { left:18px; right:0; background:linear-gradient(to left, var(--ac), transparent); }
+.qj-arrow.left::after { left:0; top:0; border-right:24px solid var(--ac); border-left:0; }
+.qj-arrow.right::before { left:0; right:18px; background:linear-gradient(to right, transparent, var(--ac)); }
+.qj-arrow.right::after { right:0; top:0; border-left:24px solid var(--ac); border-right:0; }
 @media (prefers-reduced-motion:no-preference) {
   .qj-arrow.up { animation:qjUp 1.6s ease-in-out infinite; } .qj-arrow.down { animation:qjDown 1.6s ease-in-out infinite; }
   .qj-arrow.left { animation:qjLeft 1.6s ease-in-out infinite; } .qj-arrow.right { animation:qjRight 1.6s ease-in-out infinite; }
@@ -53,8 +69,8 @@ button.qj-bk:hover { color:var(--text); transform:none; box-shadow:none; backgro
   .qj-board.fresh .qj-opt:last-child { animation-delay:.12s; }
   .qj-board.fresh .qj-hub { animation:qjHub .6s cubic-bezier(.3,1.5,.5,1) backwards, orbBreath 4.5s 0.6s ease-in-out infinite; }
 }
-@keyframes qjUp { 50% { transform:translateY(-6px); } } @keyframes qjDown { 50% { transform:translateY(6px); } }
-@keyframes qjLeft { 50% { transform:translateX(-6px); } } @keyframes qjRight { 50% { transform:translateX(6px); } }
+@keyframes qjUp { 50% { transform:translateY(-9px); } } @keyframes qjDown { 50% { transform:translateY(9px); } }
+@keyframes qjLeft { 50% { transform:translateX(-9px); } } @keyframes qjRight { 50% { transform:translateX(9px); } }
 @keyframes qjIn { from { opacity:0; transform:translateY(18px) scale(.97); } }
 @keyframes qjHub { from { opacity:0; transform:scale(.4); } }
 @keyframes qjPulse { 40% { transform:scale(1.14); } }
@@ -70,7 +86,7 @@ button.qj-bk:hover { color:var(--text); transform:none; box-shadow:none; backgro
 @media (max-width:640px) {
   .qj-h .qj-board { grid-template-columns:1fr 1fr; grid-template-rows:auto minmax(0,1fr); }
   .qj-h .qj-core { grid-column:1 / -1; grid-row:1; }
-  .qj-h .qj-core .qj-arrow { display:none; }
+  .qj-h .qj-core .qj-arrow { --al:clamp(30px,13vw,56px); }
   .qj-h .qj-hub { width:124px; padding:4px; font-size:14px; letter-spacing:0; }
   .qj-h .qj-opt { padding:10px 8px; gap:10px; }
   .qj-h .qj-words { font-size:clamp(15px,2.6vh,20px); }
@@ -106,3 +122,8 @@ button.qj-bk:hover { color:var(--text); transform:none; box-shadow:none; backgro
 .qr-callout { text-align:left; margin-top:14px; font-size:14px; }
 .qr-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; margin-top:16px; }
 @media (max-width:560px) { .qr-actions { flex-direction:column; align-items:stretch; } .qr-actions .btn { text-align:center; } }
+
+/* 上下題：選項的三個描述排成一行（寬卡片），讓出高度給較長的箭頭；窄螢幕會自動換行 */
+.qj-v .qj-words { flex-direction:row; flex-wrap:wrap; justify-content:center; align-items:center; gap:.15em .9em; font-size:clamp(17px,3.4vh,28px); }
+.qj-v .qj-words > span + span::before { content:"・"; margin-right:.9em; opacity:.45; font-weight:400; }
+@media (max-width:640px) { .qj-v .qj-words { flex-direction:column; flex-wrap:nowrap; gap:.2em; } .qj-v .qj-words > span + span::before { content:none; } }

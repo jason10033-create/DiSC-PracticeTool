@@ -25,7 +25,7 @@ $("#logout").onclick = () => { store.del("admin_pw"); PW = null; loginView(); };
 const NAV = [
   ["settings", "基本設定"], ["home", "首頁內容"], ["_", "解密工具"], ["tools", "教材管理"],
   ["_", "看懂自己"], ["introSelf", "測評開頭文字"], ["self", "題目與設定"], ["selfTypes", "結果類型內容"], ["results", "填答者結果"], ["report", "彙總報表"], ["logicSelf", "計分邏輯"],
-  ["_", "識別他人"], ["introOthers", "測評開頭文字"], ["others", "題目管理"], ["othersTypes", "結果類型內容"], ["logicOthers", "計分邏輯"],
+  ["_", "識別他人"], ["introQuick", "快速判斷：文字"], ["introOthers", "詳細識別：開頭文字"], ["others", "題目管理"], ["othersTypes", "結果類型內容"], ["logicOthers", "計分邏輯"],
   ["_", "彈性調適"], ["types", "四型基本應對"], ["combos", "應對神器建議"], ["chSet", "情境挑戰設定"], ["chStats", "情境挑戰紀錄"]
 ];
 function shell() {
@@ -36,7 +36,7 @@ function shell() {
 async function boot() { CFG = await A("admin_get_config"); shell(); render(); }
 async function render() {
   const v = $("#view"); v.innerHTML = `<p class="muted">載入中…</p>`;
-  try { await ({ settings: vSettings, home: vHome, introSelf: () => vIntro("self"), introOthers: () => vIntro("others"), tools: vTools, self: () => vQuestions("self"), others: () => vQuestions("others"), selfTypes: () => vResultTypes("self"), othersTypes: () => vResultTypes("others"), results: vResults, report: vReport, logicSelf: () => vLogic("self"), logicOthers: () => vLogic("others"), types: vTypes, combos: vCombos, chSet: vChSet, chStats: vChStats }[view])(); }
+  try { await ({ settings: vSettings, home: vHome, introSelf: () => vIntro("self"), introOthers: () => vIntro("others"), introQuick: vIntroQuick, tools: vTools, self: () => vQuestions("self"), others: () => vQuestions("others"), selfTypes: () => vResultTypes("self"), othersTypes: () => vResultTypes("others"), results: vResults, report: vReport, logicSelf: () => vLogic("self"), logicOthers: () => vLogic("others"), types: vTypes, combos: vCombos, chSet: vChSet, chStats: vChStats }[view])(); }
   catch (e) { if (/unauthorized|28000/.test(e.message)) { store.del("admin_pw"); loginView("登入已失效，請重新登入"); } else v.innerHTML = `<div class="card"><h2>載入失敗</h2><p class="muted">${esc(e.message)}</p></div>`; }
 }
 
@@ -136,7 +136,7 @@ async function vHome() {
 async function vIntro(kind) {
   const rows = await select("site_content", `key=eq.intro_${kind}&select=key,data`);
   const map = Object.fromEntries(rows.map(r => [r.key, r.data]));
-  const KINDS = { self: "🪞 看懂自己（學員按下功能後的第一個畫面）", others: "🔍 識別他人（學員按下功能後的第一個畫面）" };
+  const KINDS = { self: "🪞 看懂自己（學員按下功能後的第一個畫面）", others: "🔍 識別他人：詳細識別的開頭畫面" };
   const card = kind => {
     const I = getIntro(map, kind), custom = !!map["intro_" + kind];
     return `<div class="card" data-kind="${kind}"><h2>${KINDS[kind]} ${custom ? `<span class="pill" style="background:var(--brand)">已自訂</span>` : `<span class="small muted">（預設）</span>`}</h2>
@@ -150,20 +150,16 @@ async function vIntro(kind) {
         <div><label class="f">姓名欄位提示文字</label><input type="text" data-f="namePlaceholder" value="${esc(I.namePlaceholder)}"></div></div>` : ""}
       <label class="f">開始按鈕文字</label><input type="text" data-f="startBtn" value="${esc(I.startBtn)}" style="max-width:240px">
       ${kind === "others" ? `<label class="f">結果頁最下方的提示框文字（學員看完識別結果後出現；支援 **粗體**；留空＝不顯示）</label><textarea data-f="resultNote" style="min-height:84px">${esc(I.resultNote || "")}</textarea>` : ""}
-      ${kind === "others" ? `<h3 style="margin-top:22px">入口與快速判斷</h3><p class="small muted" style="margin:0">學員按下功能後，先看到「心態準備」（需逐項勾選才能進入），再選擇「快速判斷」或「詳細識別」。上方的標題、提醒事項、開始按鈕文字屬於「詳細識別」。</p>
-        <label class="f">心態準備標題</label><input type="text" data-f="mindsetTitle" value="${esc(I.mindsetTitle)}" style="max-width:300px">
-        <label class="f">心態準備要點（每行一條，支援 **粗體**；學員須逐項勾選；不可全部清空）</label><textarea data-f="mindset" style="min-height:110px">${esc((I.mindset || []).join("\n"))}</textarea>
-        <label class="f">快速判斷結果頁最下方的提示框文字（支援 **粗體**；留空＝不顯示）</label><textarea data-f="quickNote" style="min-height:64px">${esc(I.quickNote || "")}</textarea>` : ""}
       <div class="row" style="margin-top:14px"><button data-save="${kind}">💾 儲存</button><button class="ghost" data-reset="${kind}" ${custom ? "" : "disabled"}>還原預設</button></div></div>`;
   };
-  $("#view").innerHTML = `<p class="muted">編輯學員進入「${kind === "self" ? "看懂自己" : "識別他人"}」後，開始作答前看到的所有文字。儲存後重新整理前台即可生效。</p>${card(kind)}`;
+  $("#view").innerHTML = `<p class="muted">${kind === "self" ? "編輯學員進入「看懂自己」後，開始作答前看到的所有文字。" : "編輯學員選擇「詳細識別」（逐題作答）後，開始作答前看到的文字。「心態準備」、選擇方式與「快速判斷」的文字，請到左側選單的「快速判斷：文字」編輯。"}儲存後重新整理前台即可生效。</p>${card(kind)}`;
   $$("[data-save]").forEach(b => b.onclick = () => busy(b, async () => {
     const c = $(`[data-kind="${kind}"]`), g = f => { const e = $(`[data-f="${f}"]`, c); return e ? e.value.trim() : DEFAULT_INTRO[kind][f]; };
     const data = { title: g("title"), subtitle: g("subtitle"), noticeTitle: g("noticeTitle"), notices: lines(g("notices")), howTitle: g("howTitle"), howText: g("howText"), nameLabel: g("nameLabel"), namePlaceholder: g("namePlaceholder"), startBtn: g("startBtn") };
     if (kind === "others") {
       data.resultNote = g("resultNote"); // 空字串＝不顯示提示框
-      data.mindsetTitle = g("mindsetTitle"); data.mindset = lines(g("mindset")); data.quickNote = g("quickNote");
-      if (!data.mindset.length) return toast("心態準備至少要有一條要點");
+      const old = map["intro_others"] || {}; // 保留先前存在這裡的快速判斷文字（心態準備、提示框），避免被覆蓋掉
+      ["mindsetTitle", "mindset", "quickNote"].forEach(k => { if (old[k] !== undefined) data[k] = old[k]; });
     }
     if (!data.title || !data.startBtn) return toast("頁面標題與開始按鈕文字不可空白");
     await A("admin_upsert_site", { p_key: "intro_" + kind, p_data: data }); toast("已儲存"); vIntro(kind);
@@ -293,6 +289,57 @@ function articleEditor(cats = []) {
     sync(); if (!e.title) return toast("請輸入標題");
     e.id = await A("admin_upsert_article", { r: e }); toast("已儲存"); editing = null; vTools();
   });
+}
+
+/* ---------- 識別他人「快速判斷」的所有文字（心態準備、選擇方式、兩個問題、結果頁；key: others_quick）---------- */
+const QUICK_FORM = [
+  ["① 心態準備（學員按下「識別他人」後的第一個畫面）", [
+    ["heroTitle", "頁面大標題", "t"], ["mindsetTitle", "區塊標題", "t"],
+    ["mindset", "心態準備要點（每行一條，支援 **粗體**（只加粗、不加螢光筆）；學員須逐項勾選才能進入下一頁；不可清空）", "l", 6],
+    ["mindsetNext", "「下一步」按鈕文字", "t"], ["mindsetHint", "尚未全部勾選時的提示文字", "t"]]],
+  ["② 選擇識別方式", [
+    ["chooseTitle", "頁面標題", "t"], ["backMindset", "左上角返回按鈕文字", "t"],
+    ["quickName", "「快速判斷」卡片標題", "t"], ["quickSub", "「快速判斷」卡片說明", "t"],
+    ["detailName", "「詳細識別」卡片標題", "t"], ["detailSub", "「詳細識別」卡片說明", "t"]]],
+  ["③ 快速判斷 第 1 步：上面或下面", [
+    ["backLabel", "左上角「上一步」按鈕文字（第 1、2 步與結果頁共用）", "t"],
+    ["q1Title", "問題標題", "t"], ["q1Hub", "中間圓球的字（每行一行）", "l", 3],
+    ["q1Top", "上方選項的描述（每行一條）", "l", 3], ["q1Bottom", "下方選項的描述（每行一條）", "l", 3]]],
+  ["④ 快速判斷 第 2 步：左側或右側", [
+    ["q2Title", "問題標題", "t"], ["q2Hub", "中間圓球的字（每行一行）", "l", 3],
+    ["q2Left", "左側選項的描述（每行一條）", "l", 3], ["q2Right", "右側選項的描述（每行一條）", "l", 3]]],
+  ["⑤ 快速判斷 結果頁", [
+    ["resultKicker", "結果卡片上方的小標題", "t"],
+    ["note", "結果下方的提示框文字（支援 **粗體**；留空＝不顯示）", "l", 3, true],
+    ["againBtn", "「重新判斷」按鈕文字", "t"], ["detailBtn", "「改用詳細識別」按鈕文字", "t"], ["adaptBtn", "「前往彈性調適」按鈕文字", "t"]]]
+];
+async function vIntroQuick() {
+  const rows = await select("site_content", "key=in.(others_quick,intro_others)&select=key,data");
+  const map = Object.fromEntries(rows.map(r => [r.key, r.data]));
+  const Q = getQuick(map), custom = !!map["others_quick"];
+  const field = ([k, label, type, rows_]) => type === "l"
+    ? `<label class="f">${label}</label><textarea data-q="${k}" data-list="1" style="min-height:${(rows_ || 3) * 26 + 20}px">${esc((Array.isArray(Q[k]) ? Q[k] : String(Q[k] || "").split("\n")).join("\n"))}</textarea>`
+    : `<label class="f">${label}</label><input type="text" data-q="${k}" value="${esc(Q[k])}">`;
+  $("#view").innerHTML = `<p class="muted">編輯「識別他人」入口與「快速判斷」畫面的所有文字（與「詳細識別」的文字分開，詳細識別請到「詳細識別：開頭文字」）。結果頁的風格名稱與一句話說明，請到「結果類型內容」修改。儲存後重新整理前台即可生效。</p>
+    <div id="qForm">${QUICK_FORM.map(([title, fs]) => `<div class="card" style="margin-top:16px"><h2>${title}</h2>${fs.map(field).join("")}</div>`).join("")}</div>
+    <div class="row" style="margin-top:16px"><button id="qSave">💾 儲存</button><button class="ghost" id="qReset" ${custom ? "" : "disabled"}>還原預設</button>${custom ? `<span class="pill" style="background:var(--brand)">已自訂</span>` : `<span class="small muted">（目前為預設）</span>`}</div>`;
+  $("#qSave").onclick = e => busy(e.target, async () => {
+    const data = {};
+    for (const el of $$("#qForm [data-q]")) {
+      const k = el.dataset.q, optional = QUICK_FORM.some(([, fs]) => fs.some(f => f[0] === k && f[4]));
+      let v = el.dataset.list ? lines(el.value) : el.value.trim();
+      if (el.dataset.list && k === "note") v = el.value.trim(); // 提示框是一段文字，不拆成行
+      if (!optional && (Array.isArray(v) ? !v.length : !v)) return toast("有欄位是空白的，請填寫（只有「結果下方的提示框文字」可以留空）");
+      data[k] = v;
+    }
+    await A("admin_upsert_site", { p_key: "others_quick", p_data: data }); toast("已儲存"); vIntroQuick();
+  });
+  $("#qReset").onclick = e => { if (confirm("還原為預設文字？")) busy(e.target, async () => {
+    await A("admin_delete_site", { p_key: "others_quick" });
+    const old = map["intro_others"]; // 一併清掉先前存在「開頭文字」裡的快速判斷文字，才會真的回到預設
+    if (old && ["mindsetTitle", "mindset", "quickNote"].some(k => old[k] !== undefined)) { const c = { ...old }; ["mindsetTitle", "mindset", "quickNote"].forEach(k => delete c[k]); await A("admin_upsert_site", { p_key: "intro_others", p_data: c }); }
+    toast("已還原"); vIntroQuick();
+  }); };
 }
 
 /* ---------- 題目管理（self / others）---------- */
@@ -717,11 +764,11 @@ async function vChSet() {
   const row = (await select("site_content", "key=eq.challenge&select=key,data"))[0];
   const raw = (row && row.data) || {}, cfg = getChallengeCfg({ challenge: raw });
   const m = { ...cfg.music, url: (raw.music && raw.music.url) || "", name: (raw.music && raw.music.name) || "" };
-  const edited = k => raw.text && typeof raw.text[k] === "string" && raw.text[k].trim() && raw.text[k] !== CH_TEXT_DEF[k];
+  const edited = k => raw.text && typeof raw.text[k] === "string" && (raw.text[k].trim() || CH_TEXT_OPTIONAL.includes(k)) && raw.text[k] !== CH_TEXT_DEF[k];
   $("#view").innerHTML = `<div class="card"><div class="row between"><h2>🎮 情境挑戰：進入情境前的文字</h2><a class="btn ghost sm" href="index.html#/adapt" target="_blank" rel="noopener">開啟前台 ↗</a></div>
-    <p class="muted">學員在「彈性調適 → 情境挑戰」選單頁看到的文字。欄位留空＝使用預設文字；「●」＝已自訂。儲存後重新整理前台即可生效。</p>
-    ${CH_TEXT_FIELDS.map(([k, label, rows]) => `<label class="f">${esc(label)} ${edited(k) ? `<span style="color:var(--brand)">●</span>` : ""}</label>
-      ${rows > 1 ? `<textarea data-ct="${k}" style="min-height:${rows * 26 + 20}px" placeholder="${esc(CH_TEXT_DEF[k])}">${esc(cfg.text[k])}</textarea>`
+    <p class="muted">學員在「彈性調適 → 情境挑戰」選單頁看到的文字。標題與按鈕文字留空＝使用預設文字；說明類文字（標有「留空＝不顯示」）清空＝前台不顯示該段文字；「●」＝已自訂。儲存後重新整理前台即可生效。</p>
+    ${CH_TEXT_FIELDS.map(([k, label, rows]) => `<label class="f">${esc(label)}${CH_TEXT_OPTIONAL.includes(k) ? "（留空＝不顯示）" : ""} ${edited(k) ? `<span style="color:var(--brand)">●</span>` : ""}</label>
+      ${rows > 1 ? `<textarea data-ct="${k}" style="min-height:${rows * 26 + 20}px" placeholder="${esc(CH_TEXT_OPTIONAL.includes(k) ? "（留空＝不顯示）" : CH_TEXT_DEF[k])}">${esc(cfg.text[k])}</textarea>`
         : `<input type="text" data-ct="${k}" value="${esc(cfg.text[k])}" placeholder="${esc(CH_TEXT_DEF[k])}">`}`).join("")}
     <div class="row" style="margin-top:14px"><button id="ctSave">💾 儲存文字</button><button class="ghost" id="ctReset">全部還原預設文字</button></div></div>
   <div class="card" style="margin-top:16px"><h2>🎵 對話背景音樂</h2>
@@ -768,7 +815,7 @@ async function vChSet() {
     stopTry(); await save({ music: mu }); toast("已儲存"); vChSet();
   });
   $("#ctSave").onclick = e => busy(e.target, async () => {
-    const text = {}; $$("[data-ct]").forEach(i => { const v = i.value.trim(); if (v && v !== CH_TEXT_DEF[i.dataset.ct]) text[i.dataset.ct] = i.value.trim(); });
+    const text = {}; $$("[data-ct]").forEach(i => { const k = i.dataset.ct, v = i.value.trim(); if ((v || CH_TEXT_OPTIONAL.includes(k)) && v !== CH_TEXT_DEF[k]) text[k] = v; }); // 說明類文字清空時存成空字串（＝不顯示）
     stopTry(); await save({ text }); toast("已儲存"); vChSet();
   });
   $("#ctReset").onclick = e => { if (confirm("把情境挑戰的文字全部還原為預設？（音樂設定不受影響）")) busy(e.target, async () => { stopTry(); await save({ text: {} }); toast("已還原"); vChSet(); }); };

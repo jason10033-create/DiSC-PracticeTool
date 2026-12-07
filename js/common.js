@@ -99,6 +99,8 @@ const CH_TEXT_DEF = {
   pickTitle: "🎯 選擇挑戰",
   pickDesc: "自己選擇關係與對方的風格，針對想加強的情況練習。"
 };
+/* 說明類文字：後台清空＝不顯示（標題與按鈕文字清空＝使用預設）*/
+const CH_TEXT_OPTIONAL = ["heroDesc", "randDesc", "randNote", "pickDesc"];
 const CH_TEXT_FIELDS = [
   ["heroTitle", "頁面標題", 1], ["heroDesc", "頁面說明", 3],
   ["randBtn", "「隨機挑戰」按鈕文字", 1], ["randTitle", "隨機挑戰：說明區標題", 1], ["randDesc", "隨機挑戰：說明文字", 3], ["randNote", "隨機挑戰：補充說明（小字）", 2],
@@ -106,7 +108,7 @@ const CH_TEXT_FIELDS = [
 ];
 function getChallengeCfg(site) {
   const c = (site && site.challenge) || {}, t = c.text || {}, m = c.music || {};
-  const text = Object.fromEntries(Object.keys(CH_TEXT_DEF).map(k => [k, typeof t[k] === "string" && t[k].trim() ? t[k] : CH_TEXT_DEF[k]]));
+  const text = Object.fromEntries(Object.keys(CH_TEXT_DEF).map(k => [k, typeof t[k] === "string" && (t[k].trim() || CH_TEXT_OPTIONAL.includes(k)) ? t[k] : CH_TEXT_DEF[k]]));
   const mode = ["builtin", "custom", "off"].includes(m.mode) ? m.mode : "builtin";
   const vol = Math.min(100, Math.max(5, Math.round(+m.volume) || 50));
   return { text, music: { mode: mode === "custom" && !safeUrl(m.url) ? "builtin" : mode, url: m.url || "", name: m.name || "", volume: vol } };
@@ -704,14 +706,35 @@ const DEFAULT_INTRO = {
     nameLabel: "",
     namePlaceholder: "",
     startBtn: "開始",
-    resultNote: "如果你已經非常熟悉他／她的行為與處事方式，可以改用「看懂自己」的測評，站在對方的角度換位思考作答，推測他／她更完整的**主型＋輔型**。",
-    // 入口的「心態準備」（需逐項勾選才能進入下一頁）與「快速判斷」結果頁最下方的提示框
-    mindsetTitle: "心態準備",
-    mindset: ["風格不分「優劣」、沒有「最佳」風格", "每個人都是四種風格的混合體，只是**傾向性**（Tendency）和**優先性**（Priority）不同", "不隨便貼自己、別人標籤", "大膽假設，小心求證"],
-    quickNote: "這只是初步假設，請小心求證"
+    resultNote: "如果你已經非常熟悉他／她的行為與處事方式，可以改用「看懂自己」的測評，站在對方的角度換位思考作答，推測他／她更完整的**主型＋輔型**。"
   }
 };
 const getIntro = (map, kind) => ({ ...DEFAULT_INTRO[kind], ...((map && map["intro_" + kind]) || {}) });
+
+/* 「識別他人」入口與快速判斷的所有文字（後台「識別他人 → 快速判斷：文字」可編輯；key: others_quick）
+   流程：心態準備 → 選擇識別方式 → 快速判斷（上面或下面 → 左側或右側 → 結果）。陣列欄位＝一行一條（例如每題四個方位的描述、圓球中的字） */
+const DEFAULT_QUICK = {
+  heroTitle: "識別他人",
+  mindsetTitle: "心態準備",
+  mindset: ["風格不分「優劣」、沒有「最佳」風格", "每個人都是四種風格的混合體，只是傾向性（Tendency）和優先性（Priority）不同", "不隨便貼自己、別人標籤", "大膽假設，小心求證"],
+  mindsetHint: "請逐項勾選確認", mindsetNext: "下一步",
+  chooseTitle: "選擇識別方式", backMindset: "← 心態準備",
+  quickName: "快速判斷", quickSub: "兩個問題，馬上得到結果",
+  detailName: "詳細識別", detailSub: "逐題觀察，了解更完整",
+  backLabel: "← 上一步",
+  q1Title: "上面或下面？", q1Hub: ["這個人", "平常的", "行為反應？"],
+  q1Top: ["快節奏的", "自信的", "有活力的"], q1Bottom: ["中等或慢節奏的", "沉著冷靜的", "謹慎仔細的"],
+  q2Title: "左側或右側？", q2Hub: ["這個人", "平常給你的", "感覺是？"],
+  q2Left: ["關注邏輯的", "客觀的", "任務導向的"], q2Right: ["認同、接受的", "親切友善的", "有同理心的"],
+  resultKicker: "快速判斷的結果",
+  note: "這只是初步假設，請小心求證",
+  againBtn: "重新判斷", detailBtn: "改用詳細識別", adaptBtn: "前往彈性調適 →"
+};
+const getQuick = site => {
+  const il = (site && site["intro_others"]) || {}, old = {}; // 相容：先前存在「開頭文字」裡的心態準備與提示框文字
+  if (il.mindsetTitle) old.mindsetTitle = il.mindsetTitle; if (Array.isArray(il.mindset) && il.mindset.length) old.mindset = il.mindset; if (il.quickNote != null) old.note = il.quickNote;
+  return { ...DEFAULT_QUICK, ...old, ...((site && site["others_quick"]) || {}) };
+};
 
 /* 「看懂自己」結果準確度回饋（前台滑桿／後台列表共用） */
 const RATE_LABELS = { 1: "非常不準確", 2: "不太準確", 3: "不確定", 4: "大多準確", 5: "非常準確" };

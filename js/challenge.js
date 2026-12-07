@@ -77,7 +77,7 @@ function chMenu() {
     <div class="card ch-hero">
       <div class="ch-hero-mk" aria-hidden="true">${TYPES.map(t => chAv(t, "sm")).join("")}</div>
       <div class="ch-hero-txt"><h2>${esc(T.heroTitle)}</h2>
-        <p class="muted ch-pre">${esc(T.heroDesc)}</p>
+        ${T.heroDesc.trim() ? `<p class="muted ch-pre">${esc(T.heroDesc)}</p>` : ""}
         <div class="ch-stats"><span><b>${done.length}</b> / ${CH_SCENARIOS.length} 已挑戰</span><span><b>${stars}</b> / ${CH_SCENARIOS.length * 3} ★</span><span>平均最佳成功率 <b>${done.length ? avg + "%" : "—"}</b></span></div>
         <div class="ch-prog" aria-label="各情境的星等">${dots}</div></div>
     </div>
@@ -87,13 +87,13 @@ function chMenu() {
     </div>
     <div class="card ch-picker" id="chRand" ${chPickOpen === "random" ? "" : "hidden"}>
       <h2 style="margin-top:0">${esc(T.randTitle)}</h2>
-      <p class="muted ch-pre">${esc(T.randDesc)}</p>
+      ${T.randDesc.trim() ? `<p class="muted ch-pre">${esc(T.randDesc)}</p>` : ""}
       ${T.randNote.trim() ? `<p class="muted small ch-pre">${esc(T.randNote)}</p>` : ""}
       <div class="imm-gorow" style="margin-top:8px"><button class="imm-go" id="chRandGo">進入情境</button></div>
     </div>
     <div class="card ch-picker" id="chPick" ${chPickOpen === "pick" ? "" : "hidden"}>
       <h2 style="margin-top:0">${esc(T.pickTitle)}</h2>
-      <p class="muted ch-pre">${esc(T.pickDesc)}</p>
+      ${T.pickDesc.trim() ? `<p class="muted ch-pre">${esc(T.pickDesc)}</p>` : ""}
       <div class="ch-selects">
         <label>你和對方的關係<select id="chSelRel">${opt("", "請選擇關係", chPickSel.rel)}${CH_REL_ORDER.map(r => opt(r, `${CH_REL[r].label}（${CH_REL[r].hint}）`, chPickSel.rel)).join("")}</select></label>
         <label>對方的風格<select id="chSelType">${opt("", "請選擇風格", chPickSel.type)}${TYPES.map(t => opt(t, chTypeName(t), chPickSel.type)).join("")}</select></label>
@@ -171,9 +171,8 @@ function chBrief(sc, mode) {
   $("#chGo").onclick = async e => {
     e.target.disabled = true;
     ChMusic.start(getChallengeCfg(SITE).music); // 在點擊當下啟動，瀏覽器才允許播放聲音
-    await chCurtain("start", sc, mystery);
-    if (!$("#chGo")) return; // 過場期間已離開這個畫面
-    chStart(sc, mode, guess);
+    // 過場幕還蓋著畫面時就先換成對話畫面，幕淡出後直接看到對話（不會再閃出一下前情提要頁）
+    await chCurtain("start", sc, mystery, () => { if ($("#chGo")) chStart(sc, mode, guess); }); // 過場期間已離開這個畫面就不開始
   };
 }
 function chExitToMenu() { ChMusic.stop(); chCurtainOff(); setImm(false); chRun = null; adaptTab = "challenge"; renderAdapt(); }
@@ -222,7 +221,8 @@ async function chRound() {
   if (n) { chScroll(chAppend(`<div class="ch-narr">${esc(n)}</div>`)); await chWait(500); }
   const line = chLine(sc, r.cur, picks);
   if (line) { await chTyping(); if (!$("#chLog")) return; chScroll(chAppend(`<div class="ch-msg npc t-${r.ct}"><b>${esc(sc.npc.name)}</b>${esc(line)}</div>`)); }
-  await chWait(250);
+  await chWait(1200); // 對方說完後，讓學員先讀 1.2 秒，再跳出「你怎麼開場？」與選項
+  if (chRun !== r) return;
   const opts = shuffle(rd.o.map((o, i) => ({ ...o, i })));
   const ask = $("#chAsk"); if (!ask) return;
   ask.innerHTML = `<p class="ch-q"><span class="ch-stage-tag">${esc(rd.stage)}</span>${esc(rd.ask)}</p>
@@ -277,7 +277,7 @@ window.addEventListener("hashchange", () => { ChMusic.stop(300); chCurtainOff();
 
 /* ---------- 過場動畫（約 2.5 秒）：按「開始對話」後、按「查看結果」後 ---------- */
 function chCurtainOff() { const el = $("#chCurtain"); if (el) el.remove(); }
-function chCurtain(kind, sc, mystery) {
+function chCurtain(kind, sc, mystery, beforeOut) {
   chCurtainOff();
   const t = mystery ? "X" : sc.type;
   const el = document.createElement("div");
@@ -298,6 +298,7 @@ function chCurtain(kind, sc, mystery) {
   document.body.appendChild(el);
   return new Promise(res => setTimeout(() => {
     if (!el.isConnected) return res();
+    if (beforeOut) beforeOut(); // 幕開始淡出前，先把後面的畫面換好
     el.classList.add("out"); setTimeout(() => { el.remove(); res(); }, reduceMotion() ? 0 : 380);
   }, ms));
 }
