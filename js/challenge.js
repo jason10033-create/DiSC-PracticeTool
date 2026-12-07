@@ -95,8 +95,8 @@ function chMenu() {
       <h2 style="margin-top:0">${esc(T.pickTitle)}</h2>
       ${T.pickDesc.trim() ? `<p class="muted ch-pre">${esc(T.pickDesc)}</p>` : ""}
       <div class="ch-selects">
-        <label>你和對方的關係<select id="chSelRel">${opt("", "請選擇關係", chPickSel.rel)}${CH_REL_ORDER.map(r => opt(r, `${CH_REL[r].label}（${CH_REL[r].hint}）`, chPickSel.rel)).join("")}</select></label>
-        <label>對方的風格<select id="chSelType">${opt("", "請選擇風格", chPickSel.type)}${TYPES.map(t => opt(t, chTypeName(t), chPickSel.type)).join("")}</select></label>
+        <label><select id="chSelRel" aria-label="你和對方的關係">${opt("", "請選擇關係", chPickSel.rel)}${CH_REL_ORDER.map(r => opt(r, `${CH_REL[r].label}（${CH_REL[r].hint}）`, chPickSel.rel)).join("")}</select></label>
+        <label><select id="chSelType" aria-label="對方的風格">${opt("", "請選擇風格", chPickSel.type)}${TYPES.map(t => opt(t, chTypeName(t), chPickSel.type)).join("")}</select></label>
       </div>
       <div class="ch-pick-info" id="chPickInfo"></div>
       <div class="imm-gorow" style="margin-top:8px"><button class="imm-go" id="chPickGo" disabled>進入情境</button></div>

@@ -6,9 +6,9 @@
 .ch-hero h2 { margin:0 0 4px; }
 .ch-hero-mk { display:grid; grid-template-columns:repeat(2,auto); gap:2px 6px; flex:none; }
 .ch-hero-mk .mk { --base:56px; }
-.ch-stats { display:flex; flex-wrap:wrap; gap:8px; margin-top:6px; }
-.ch-stats span { padding:4px 12px; border-radius:99px; background:var(--surface2); font-size:13px; }
-.ch-stats b { font-size:16px; }
+.ch-stats { display:flex; flex-wrap:wrap; gap:10px; margin-top:8px; }
+.ch-stats span { padding:6px 18px; border-radius:99px; background:var(--surface2); font-size:20px; }
+.ch-stats b { font-size:24px; }
 @media (max-width:560px) { .ch-hero { flex-direction:column; text-align:center; } .ch-stats { justify-content:center; } }
 .ch-mode { display:flex; flex-direction:row; align-items:center; justify-content:center; gap:12px; text-align:center; padding-top:18px; padding-bottom:18px; color:var(--text); font-weight:400; text-decoration:none; cursor:pointer; transition:transform .2s, border-color .2s; }
 .ch-mode:hover { transform:translateY(-3px); border-color:var(--brand); opacity:1; }
@@ -126,11 +126,11 @@
 .ch-stars i { font-style:normal; color:color-mix(in srgb,var(--muted) 45%,transparent); }
 .ch-stars i.on { color:#f2b632; }
 /* 進度格（只顯示星等）*/
-.ch-prog { display:grid; gap:4px; margin-top:10px; }
-.ch-prog-row { display:grid; grid-template-columns:64px repeat(4,46px); gap:4px; align-items:center; font-size:12px; color:var(--muted); font-weight:700; }
-.ch-prog-dot { font-style:normal; text-align:center; padding:2px 0; border-radius:8px; font-size:11px; font-weight:900; border:1px dashed color-mix(in srgb,var(--c) 55%,var(--line)); color:var(--c); letter-spacing:-1px; }
+.ch-prog { display:grid; gap:6px; margin-top:14px; }
+.ch-prog-row { display:grid; grid-template-columns:96px repeat(4,69px); gap:6px; align-items:center; font-size:18px; color:var(--muted); font-weight:700; }
+.ch-prog-dot { font-style:normal; text-align:center; padding:3px 0; border-radius:12px; font-size:17px; font-weight:900; border:1px dashed color-mix(in srgb,var(--c) 55%,var(--line)); color:var(--c); letter-spacing:-1px; }
 .ch-prog-dot.on { background:var(--c); color:#fff; border-style:solid; border-color:var(--c); }
-@media (max-width:560px) { .ch-prog { justify-content:center; } }
+@media (max-width:560px) { .ch-prog { justify-content:stretch; } .ch-prog-row { grid-template-columns:72px repeat(4,1fr); font-size:15px; } .ch-prog-dot { font-size:15px; } .ch-stats span { font-size:16px; padding:5px 14px; } .ch-stats b { font-size:20px; } }
 /* 選擇挑戰：下拉選單 */
 .ch-picker { margin-top:16px; }
 .ch-picker[hidden] { display:none; }
