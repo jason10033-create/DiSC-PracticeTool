@@ -726,6 +726,7 @@ const DEFAULT_QUICK = {
   q1Top: ["快節奏的", "自信的", "有活力的"], q1Bottom: ["中等或慢節奏的", "沉著冷靜的", "謹慎仔細的"],
   q2Title: "左側或右側？", q2Hub: ["這個人", "平常給你的", "感覺是？"],
   q2Left: ["關注邏輯的", "客觀的", "任務導向的"], q2Right: ["認同、接受的", "親切友善的", "有同理心的"],
+  q2LeftNote: "通常表情不明顯", q2RightNote: "通常表情較豐富",
   resultKicker: "快速判斷的結果",
   note: "這只是初步假設，請小心求證",
   againBtn: "重新判斷", detailBtn: "改用詳細識別", adaptBtn: "前往彈性調適 →"

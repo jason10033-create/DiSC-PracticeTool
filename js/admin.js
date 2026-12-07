@@ -307,7 +307,8 @@ const QUICK_FORM = [
     ["q1Top", "上方選項的描述（每行一條）", "l", 3], ["q1Bottom", "下方選項的描述（每行一條）", "l", 3]]],
   ["④ 快速判斷 第 2 步：左側或右側", [
     ["q2Title", "問題標題", "t"], ["q2Hub", "中間圓球的字（每行一行）", "l", 3],
-    ["q2Left", "左側選項的描述（每行一條）", "l", 3], ["q2Right", "右側選項的描述（每行一條）", "l", 3]]],
+    ["q2Left", "左側選項的描述（每行一條）", "l", 3], ["q2LeftNote", "左側選項最下方的補充小字（留空＝不顯示）", "t", 0, true],
+    ["q2Right", "右側選項的描述（每行一條）", "l", 3], ["q2RightNote", "右側選項最下方的補充小字（留空＝不顯示）", "t", 0, true]]],
   ["⑤ 快速判斷 結果頁", [
     ["resultKicker", "結果卡片上方的小標題", "t"],
     ["note", "結果下方的提示框文字（支援 **粗體**；留空＝不顯示）", "l", 3, true],
@@ -329,7 +330,7 @@ async function vIntroQuick() {
       const k = el.dataset.q, optional = QUICK_FORM.some(([, fs]) => fs.some(f => f[0] === k && f[4]));
       let v = el.dataset.list ? lines(el.value) : el.value.trim();
       if (el.dataset.list && k === "note") v = el.value.trim(); // 提示框是一段文字，不拆成行
-      if (!optional && (Array.isArray(v) ? !v.length : !v)) return toast("有欄位是空白的，請填寫（只有「結果下方的提示框文字」可以留空）");
+      if (!optional && (Array.isArray(v) ? !v.length : !v)) return toast("有欄位是空白的，請填寫（只有「補充小字」和「結果下方的提示框文字」可以留空）");
       data[k] = v;
     }
     await A("admin_upsert_site", { p_key: "others_quick", p_data: data }); toast("已儲存"); vIntroQuick();

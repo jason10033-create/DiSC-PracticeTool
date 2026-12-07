@@ -62,7 +62,7 @@ function othersChoose() {
 
 /* ---------- ③ 快速判斷 ---------- */
 const qjPips = n => `<div class="imm-pips" role="img" aria-label="第 ${n} / 3 步">${[1, 2, 3].map(i => `<i class="pip ${i < n ? "done" : i === n ? "now" : ""}"></i>`).join("")}</div>`;
-const qjWords = ws => `<span class="qj-words">${ws.map(w => `<span>${esc(w)}</span>`).join("")}</span>`;
+const qjWords = (ws, note) => `<span class="qj-words">${ws.map(w => `<span>${esc(w)}</span>`).join("")}</span>${(note || "").trim() ? `<span class="qj-note">${esc(note.trim())}</span>` : ""}`;
 
 function othersQuickStep(step) {
   setImm(true);
@@ -74,9 +74,9 @@ function othersQuickStep(step) {
       <div class="qj-core"><span class="qj-arrow up"></span><div class="qj-hub">${qjLines(T.q1Hub)}</div><span class="qj-arrow down"></span></div>
       <button class="qj-opt qj-bottom" data-pick="bottom">${qjWords(T.q1Bottom)}</button>`;
   } else {
-    board = `<button class="qj-opt qj-left" data-pick="left">${qjWords(T.q2Left)}</button>
+    board = `<button class="qj-opt qj-left" data-pick="left">${qjWords(T.q2Left, T.q2LeftNote)}</button>
       <div class="qj-core"><span class="qj-arrow left"></span><div class="qj-hub">${qjLines(T.q2Hub)}</div><span class="qj-arrow right"></span></div>
-      <button class="qj-opt qj-right" data-pick="right">${qjWords(T.q2Right)}</button>`;
+      <button class="qj-opt qj-right" data-pick="right">${qjWords(T.q2Right, T.q2RightNote)}</button>`;
   }
   app.innerHTML = `<div class="qj ${step === 1 ? "qj-v" : "qj-h"}">
     <div class="imm-top"><button class="imm-exit qj-bk" id="bk">${esc(T.backLabel)}</button>${qjPips(step)}<span class="imm-no">${step}<small> / 3</small></span></div>

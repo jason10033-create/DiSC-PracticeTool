@@ -127,3 +127,13 @@ button.qj-bk:hover { color:var(--text); transform:none; box-shadow:none; backgro
 .qj-v .qj-words { flex-direction:row; flex-wrap:wrap; justify-content:center; align-items:center; gap:.15em .9em; font-size:clamp(17px,3.4vh,28px); }
 .qj-v .qj-words > span + span::before { content:"・"; margin-right:.9em; opacity:.45; font-weight:400; }
 @media (max-width:640px) { .qj-v .qj-words { flex-direction:column; flex-wrap:nowrap; gap:.2em; } .qj-v .qj-words > span + span::before { content:none; } }
+
+/* 左右題：描述之間加上圓點（與上下題一致），不讓單一描述斷行；最下方的補充小字 */
+.qj-h .qj-opt { padding-left:clamp(8px,1.6vw,20px); padding-right:clamp(8px,1.6vw,20px); }
+.qj-h .qj-words { gap:.05em; }
+.qj-h .qj-words > span { white-space:nowrap; }
+.qj-h .qj-words > span + span::before { content:"・"; display:block; line-height:1; opacity:.45; font-weight:400; }
+.qj-note { font-size:clamp(13px,1.9vh,16px); font-weight:600; color:var(--muted); }
+
+/* 結果頁提示框：寬度跟著文字長度，置中 */
+.qr-callout { width:fit-content; max-width:100%; margin-left:auto; margin-right:auto; text-align:center; }
