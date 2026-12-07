@@ -4,15 +4,8 @@
    詳細識別：原本的開頭說明與 10 題作答（othersDetail，在 app.js，內容與操作完全不變）
    用到 app.js／common.js 的共用函式：app、$、$$、esc、setImm、orbHtml、mk、MASCOT_ON、TLABEL、TNAME、getIntro、SITE、back */
 
-/* 心態準備（教材「快速判斷」第 1 頁）。**粗體**＝重點 */
-const OTHERS_MINDSET = [
-  "風格不分「優劣」、沒有「最佳」風格",
-  "每個人都是四種風格的混合體，只是<b>傾向性</b>（Tendency）和<b>優先性</b>（Priority）不同",
-  "不隨便貼自己、別人標籤",
-  "大膽假設，小心求證"
-];
-
-/* 快速判斷兩個問題（教材第 2、3 頁）：上＝快節奏（D、i），下＝中等或慢節奏（C、S）；左＝關注邏輯（D、C），右＝認同接受（i、S） */
+/* 心態準備的文字（後台「識別他人 → 開頭文字」可編輯，預設值在 common.js 的 DEFAULT_INTRO.others）。
+   快速判斷兩個問題（教材第 2、3 頁）：上＝快節奏（D、i），下＝中等或慢節奏（C、S）；左＝關注邏輯（D、C），右＝認同接受（i、S） */
 const QJ_Q1 = {
   title: "上面或下面？", hub: "這個人<br>平常的<br>行為反應？",
   top: { words: ["快節奏的", "自信的", "有活力的"], types: ["D", "I"] },
@@ -32,12 +25,13 @@ let othersQuick = null;
 function othersMindset() {
   setImm(true);
   const I = getIntro(SITE, "others"), title = String(I.title || "識別他人").replace(/^[^\p{L}\p{N}]+/u, "").trim() || "識別他人";
+  const items = (I.mindset && I.mindset.length ? I.mindset : DEFAULT_INTRO.others.mindset).map(s => md(s).replace(/^<p>|<\/p>$/g, "").replace(/<b>([^<]*「[^<]*)<\/b>/g, '<b class="nq">$1</b>'));
   app.innerHTML = `<div class="imm-wrap">
     <a class="imm-back" href="#/">← 回首頁</a>
     <header class="imm-hero">${orbHtml()}<p class="imm-kicker">READING OTHERS</p><h1>${esc(title)}</h1></header>
     <section class="imm-card imm-step" id="stepMind">
-      <div class="imm-head"><span class="imm-n">1</span><div><h2>心態準備</h2></div><span class="imm-count" id="mindCount">0 / ${OTHERS_MINDSET.length}</span></div>
-      <div class="imm-checks">${OTHERS_MINDSET.map((n, i) => `<label class="imm-check"><span class="imm-num">${i + 1}</span><span class="imm-txt">${n}</span><input type="checkbox"><span class="imm-box" aria-hidden="true"></span></label>`).join("")}</div>
+      <div class="imm-head"><span class="imm-n">1</span><div><h2>${esc(I.mindsetTitle || DEFAULT_INTRO.others.mindsetTitle)}</h2></div><span class="imm-count" id="mindCount">0 / ${items.length}</span></div>
+      <div class="imm-checks">${items.map((n, i) => `<label class="imm-check"><span class="imm-num">${i + 1}</span><span class="imm-txt">${n}</span><input type="checkbox"><span class="imm-box" aria-hidden="true"></span></label>`).join("")}</div>
       <div class="imm-gorow"><button id="mindGo" class="imm-go" disabled>下一步</button><p class="imm-gohint small muted" id="mindHint">請逐項勾選確認</p></div>
     </section></div>`;
   window.scrollTo({ top: 0, behavior: "instant" });
@@ -113,8 +107,8 @@ const QJ_SECTORS = [
 ];
 function othersQuickResult() {
   const Q = othersQuick, t = QJ_STYLE[Q.v + ":" + Q.h];
-  // 基本風格說明：與「詳細識別」結果頁相同的內容（標題、一句話說明、底部提示框），含後台「結果類型內容」的文字覆寫
-  const m = applyResultOvr(othersModel([t]), (SITE["others_results"] || {})["o1:" + t], { gap: "" }), note = getIntro(SITE, "others").resultNote;
+  // 基本風格說明：標題與一句話說明和「詳細識別」結果頁相同（含後台「結果類型內容」的文字覆寫）；底部提示框是快速判斷專用文字（後台「開頭文字」可編輯）
+  const m = applyResultOvr(othersModel([t]), (SITE["others_results"] || {})["o1:" + t], { gap: "" }), note = getIntro(SITE, "others").quickNote;
   const dial = `<svg viewBox="0 0 240 240" class="qr-svg" aria-hidden="true">${QJ_SECTORS.map(s => `<g class="qs ${s.t === t ? "on" : "off"}" style="--ox:${s.ox}px;--oy:${s.oy}px"><path d="${s.d}" fill="var(--${s.t})"/><text x="${s.x}" y="${s.y + 11}">${TLABEL[s.t]}</text></g>`).join("")}
     <circle cx="120" cy="120" r="30" class="qr-hole"/></svg>`;
   app.innerHTML = `<div class="qj qr">

@@ -150,13 +150,21 @@ async function vIntro(kind) {
         <div><label class="f">姓名欄位提示文字</label><input type="text" data-f="namePlaceholder" value="${esc(I.namePlaceholder)}"></div></div>` : ""}
       <label class="f">開始按鈕文字</label><input type="text" data-f="startBtn" value="${esc(I.startBtn)}" style="max-width:240px">
       ${kind === "others" ? `<label class="f">結果頁最下方的提示框文字（學員看完識別結果後出現；支援 **粗體**；留空＝不顯示）</label><textarea data-f="resultNote" style="min-height:84px">${esc(I.resultNote || "")}</textarea>` : ""}
+      ${kind === "others" ? `<h3 style="margin-top:22px">入口與快速判斷</h3><p class="small muted" style="margin:0">學員按下功能後，先看到「心態準備」（需逐項勾選才能進入），再選擇「快速判斷」或「詳細識別」。上方的標題、提醒事項、開始按鈕文字屬於「詳細識別」。</p>
+        <label class="f">心態準備標題</label><input type="text" data-f="mindsetTitle" value="${esc(I.mindsetTitle)}" style="max-width:300px">
+        <label class="f">心態準備要點（每行一條，支援 **粗體**；學員須逐項勾選；不可全部清空）</label><textarea data-f="mindset" style="min-height:110px">${esc((I.mindset || []).join("\n"))}</textarea>
+        <label class="f">快速判斷結果頁最下方的提示框文字（支援 **粗體**；留空＝不顯示）</label><textarea data-f="quickNote" style="min-height:64px">${esc(I.quickNote || "")}</textarea>` : ""}
       <div class="row" style="margin-top:14px"><button data-save="${kind}">💾 儲存</button><button class="ghost" data-reset="${kind}" ${custom ? "" : "disabled"}>還原預設</button></div></div>`;
   };
   $("#view").innerHTML = `<p class="muted">編輯學員進入「${kind === "self" ? "看懂自己" : "識別他人"}」後，開始作答前看到的所有文字。儲存後重新整理前台即可生效。</p>${card(kind)}`;
   $$("[data-save]").forEach(b => b.onclick = () => busy(b, async () => {
     const c = $(`[data-kind="${kind}"]`), g = f => { const e = $(`[data-f="${f}"]`, c); return e ? e.value.trim() : DEFAULT_INTRO[kind][f]; };
     const data = { title: g("title"), subtitle: g("subtitle"), noticeTitle: g("noticeTitle"), notices: lines(g("notices")), howTitle: g("howTitle"), howText: g("howText"), nameLabel: g("nameLabel"), namePlaceholder: g("namePlaceholder"), startBtn: g("startBtn") };
-    if (kind === "others") data.resultNote = g("resultNote"); // 空字串＝不顯示提示框
+    if (kind === "others") {
+      data.resultNote = g("resultNote"); // 空字串＝不顯示提示框
+      data.mindsetTitle = g("mindsetTitle"); data.mindset = lines(g("mindset")); data.quickNote = g("quickNote");
+      if (!data.mindset.length) return toast("心態準備至少要有一條要點");
+    }
     if (!data.title || !data.startBtn) return toast("頁面標題與開始按鈕文字不可空白");
     await A("admin_upsert_site", { p_key: "intro_" + kind, p_data: data }); toast("已儲存"); vIntro(kind);
   }));

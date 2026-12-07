@@ -704,7 +704,11 @@ const DEFAULT_INTRO = {
     nameLabel: "",
     namePlaceholder: "",
     startBtn: "開始",
-    resultNote: "如果你已經非常熟悉他／她的行為與處事方式，可以改用「看懂自己」的測評，站在對方的角度換位思考作答，推測他／她更完整的**主型＋輔型**。"
+    resultNote: "如果你已經非常熟悉他／她的行為與處事方式，可以改用「看懂自己」的測評，站在對方的角度換位思考作答，推測他／她更完整的**主型＋輔型**。",
+    // 入口的「心態準備」（需逐項勾選才能進入下一頁）與「快速判斷」結果頁最下方的提示框
+    mindsetTitle: "心態準備",
+    mindset: ["風格不分「優劣」、沒有「最佳」風格", "每個人都是四種風格的混合體，只是**傾向性**（Tendency）和**優先性**（Priority）不同", "不隨便貼自己、別人標籤", "大膽假設，小心求證"],
+    quickNote: "這只是初步假設，請小心求證"
   }
 };
 const getIntro = (map, kind) => ({ ...DEFAULT_INTRO[kind], ...((map && map["intro_" + kind]) || {}) });
