@@ -64,11 +64,8 @@ function model1Svg() {
   const { cx, cy, R, r0 } = M1;
   const segs = EX_ORDER.map(t => {
     const a0 = EX_QSTART[t], mid = a0 + 45, [lx, ly] = exP(cx, cy, (R + r0) / 2 + 8, mid), L = M1_LABEL[t];
-    // 凸角：對稱的三角形，尖端指向角落的風格名稱
-    const ta = Math.atan2(L[2] - cx, cy - (L[3] + 21)) * 180 / Math.PI;
-    const [t1x, t1y] = exP(cx, cy, R - 6, ta - 11), [t2x, t2y] = exP(cx, cy, R - 6, ta + 11), [tpx, tpy] = exP(cx, cy, R + 30, ta);
     return `<g class="dx-seg t-${t}" data-t="${t}" tabindex="0" role="button" aria-pressed="false" aria-label="${TNAME[t]}">
-      <path d="${exArc(cx, cy, r0, R, a0 + 1.6, a0 + 88.4)}"/><path d="M${exN(t1x)} ${exN(t1y)}L${exN(tpx)} ${exN(tpy)}L${exN(t2x)} ${exN(t2y)}Z"/>
+      <path d="${exArc(cx, cy, r0, R, a0 + 1.6, a0 + 88.4)}"/>
       <text class="dx-letter" x="${exN(lx)}" y="${exN(ly)}">${TLABEL[t]}</text></g>
       <g class="dx-name t-${t}" data-t="${t}"><text class="en" x="${L[2]}" y="${L[3]}">${L[0]}</text><text class="zh" x="${L[2]}" y="${L[3] + 42}">${L[1]}</text></g>`;
   }).join("");

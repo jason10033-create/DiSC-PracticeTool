@@ -23,7 +23,7 @@
 .dx-name .en { font-size:34px; } .dx-name .zh { font-size:34px; }
 .dx-name.on text { fill:var(--c); opacity:1; }
 .dx-axis path { fill:#9a9ca6; } .dx-axis path:first-child { fill:none; stroke:#9a9ca6; stroke-width:9; }
-.dx-adj text { font-size:42px; fill:var(--text); font-weight:700; dominant-baseline:central; }
+.dx-adj text { font-size:33.6px; fill:var(--text); font-weight:700; dominant-baseline:central; }
 .dx-adj .c { text-anchor:middle; } .dx-adj .r { text-anchor:end; } .dx-adj .l { text-anchor:start; }
 /* 吉祥物＋對話框 */
 .dx-pin { position:absolute; display:flex; align-items:flex-end; gap:.6cqw; pointer-events:none; opacity:0; transform:scale(.6); transition:opacity .3s, transform .4s cubic-bezier(.3,1.5,.5,1); }
@@ -48,7 +48,7 @@ html:not(.mascot-on) .dx-pin .dx-say::after { display:none; }
   .dx-pin .dx-mk { --base:13cqw; }
   /* 手機：形容詞放大；超出圖框的上下兩段文字靠 overflow:visible＋上下留白顯示 */
   .dx-m1 .dx-svg { overflow:visible; margin:2cqw 0 1cqw; }
-  .dx-adj text { font-size:66px; }
+  .dx-adj text { font-size:52.8px; }
   .dx-adj .top { transform:translateY(-18px); } .dx-adj .bot { transform:translateY(16px); }
   .dx-name { display:none; } /* 窄螢幕放不下角落的風格名稱；名稱改顯示在下方的對話框 */
 }
@@ -121,7 +121,8 @@ html:not(.mascot-on) .dx-pin .dx-say::after { display:none; }
 
 /* ---------- 最下方 ---------- */
 .dx-outro { text-align:center; padding:18px 12px 4px; }
-.dx-outro p { font-size:21.6px; font-weight:700; margin:0 0 14px; }
+.dx-outro p { font-size:32.4px; line-height:1.45; font-weight:700; margin:0 0 14px; }
+@media (max-width:560px) { .dx-outro p { font-size:24px; } }
 .dx-back { font-size:16px; padding:12px 26px; border-radius:99px; }
 #homeFeatures { scroll-margin-top:84px; }
 .hero { scroll-margin-top:84px; }
