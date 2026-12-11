@@ -834,10 +834,14 @@ async function vChStats() {
   const avgDone = n ? (rows.reduce((a, r) => a + r.done, 0) / n).toFixed(1) : "—";
   const avgPct = n ? Math.round(rows.reduce((a, r) => a + r.avg, 0) / n) + "%" : "—";
   const full = rows.filter(r => r.done >= total).length;
-  const nameOf = r => r.user_name ? `<b>${esc(r.user_name)}</b>` : `<span class="muted">未做測評</span> <span class="small muted" title="${esc(r.client_id)}">#${esc(r.client_id.slice(0, 6))}</span>`;
+  // 有做測評＝測評姓名；沒做測評但有挑戰暱稱＝暱稱（標示未做測評）；都沒有（暱稱功能上線前的舊紀錄）＝未做測評＋裝置代碼
+  const nameOf = r => r.user_name ? `<b>${esc(r.user_name)}</b>`
+    : r.nickname ? `<b>${esc(r.nickname)}</b> <span class="small muted" title="挑戰時輸入的暱稱；這位學員尚未在同一個瀏覽器做測評">（暱稱・未做測評）</span>`
+    : `<span class="muted">未做測評</span> <span class="small muted" title="${esc(r.client_id)}">#${esc(r.client_id.slice(0, 6))}</span>`;
+  const plainName = r => r.user_name || (r.nickname ? `${r.nickname}（暱稱・未做測評）` : "未做測評#" + r.client_id.slice(0, 6));
   const filters = [["all", "全部"], ...groups.map(g => [g.id, g.name]), ["none", "未分組"], ["anon", "未做測評"]];
   $("#view").innerHTML = `<div class="card"><h2>🎮 情境挑戰紀錄</h2>
-    <p class="muted">列出有玩過情境挑戰的學員（每個情境只記最佳成功率與挑戰次數）。有在同一個瀏覽器做過「看懂自己」測評的學員會顯示姓名與群組；只玩挑戰、沒做測評的學員顯示為「未做測評」。</p>
+    <p class="muted">列出有玩過情境挑戰的學員（每個情境只記最佳成功率與挑戰次數）。有在同一個瀏覽器做過「看懂自己」測評的學員會顯示姓名與群組；只玩挑戰、沒做測評的學員顯示挑戰時輸入的暱稱，並標示「未做測評」（之後做了測評就改顯示測評姓名）。</p>
     <div class="row" style="gap:8px">${filters.map(([id, name]) => `<button class="${chGroup === id ? "" : "ghost"} sm" data-cg="${esc(id)}">${esc(name)}（${count(id)}）</button>`).join("")}</div></div>
   <div class="grid c4" style="margin-top:16px"><div class="card stat">參與人數<b>${n}</b></div><div class="card stat">平均完成情境<b>${avgDone}<small style="font-size:14px"> / ${total}</small></b></div>
     <div class="card stat">平均成功率<b>${avgPct}</b></div><div class="card stat">全部完成<b>${full}<small style="font-size:14px"> 人</small></b></div></div>
@@ -850,10 +854,10 @@ async function vChStats() {
       <td><button class="danger sm" data-chdel="${esc(r.client_id)}">刪除</button></td></tr>`).join("") || `<tr><td colspan="8" class="muted">這個範圍目前沒有挑戰紀錄</td></tr>`}</tbody></table></div></div>`;
   $$("[data-cg]").forEach(b => b.onclick = () => { chGroup = b.dataset.cg; vChStats(); });
   $$("[data-chdel]").forEach(b => b.onclick = () => { const r = rows.find(x => x.client_id === b.dataset.chdel);
-    if (confirm(`確定刪除「${r.user_name || "未做測評的學員"}」的全部情境挑戰紀錄？（測評結果不受影響）此動作無法復原。`)) busy(b, async () => { await A("admin_delete_challenge", { p_client: r.client_id }); toast("已刪除"); vChStats(); }); });
+    if (confirm(`確定刪除「${plainName(r)}」的全部情境挑戰紀錄？（測評結果不受影響）此動作無法復原。`)) busy(b, async () => { await A("admin_delete_challenge", { p_client: r.client_id }); toast("已刪除"); vChStats(); }); });
   $("#chCsv").onclick = () => {
     const head = ["姓名", "群組", `完成情境數(/${total})`, "平均成功率(%)", `星星(/${total * 3})`, "挑戰次數", "最近更新"];
-    const body = rows.map(r => [r.user_name || "未做測評#" + r.client_id.slice(0, 6), gname(r.group_id), r.done, r.avg, r.stars, r.tries, new Date(r.updated_at).toLocaleString("zh-TW")]);
+    const body = rows.map(r => [plainName(r), gname(r.group_id), r.done, r.avg, r.stars, r.tries, new Date(r.updated_at).toLocaleString("zh-TW")]);
     const csv = [head, ...body].map(l => l.map(c => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\r\n");
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv" })); a.download = "disc_challenges.csv"; a.click();
   };

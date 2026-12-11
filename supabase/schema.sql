@@ -138,9 +138,17 @@ create table if not exists public.challenge_records (
   constraint challenge_records_tries_check check (tries >= 1)
 );
 
+-- 情境挑戰暱稱：進入情境後、開始對話前必填（每位學員一列；後台在學員沒做測評時顯示暱稱）
+create table if not exists public.challenge_players (
+  client_id text primary key,
+  nickname text not null,
+  updated_at timestamp with time zone default now() not null,
+  constraint challenge_players_nick_check check (char_length(btrim(nickname)) between 1 and 10)
+);
+
 -- ---------------------------------------------------------------------
 -- Row Level Security：全部開啟；前台只開放讀取公開內容
--- （app_config、disc_results、result_groups、challenge_records 沒有任何 policy → 前台完全無法直接讀寫，只能走 RPC）
+-- （app_config、disc_results、result_groups、challenge_records、challenge_players 沒有任何 policy → 前台完全無法直接讀寫，只能走 RPC）
 -- ---------------------------------------------------------------------
 alter table public.app_config         enable row level security;
 alter table public.questions          enable row level security;
@@ -151,6 +159,7 @@ alter table public.site_content       enable row level security;
 alter table public.result_groups      enable row level security;
 alter table public.disc_results       enable row level security;
 alter table public.challenge_records  enable row level security;
+alter table public.challenge_players  enable row level security;
 
 create policy "public read questions"          on public.questions          for select to anon using (true);
 create policy "public read article categories" on public.article_categories for select to anon using (true);
@@ -238,11 +247,12 @@ begin
     'updated_at', r.updated_at, 'accuracy_feedback', r.accuracy_feedback);
 end $function$;
 
--- 前台：送出這位學員所有情境的最佳成績（{ "down-D": { "best": 81, "tries": 2 }, ... }），只會往上更新
-create or replace function public.submit_challenge(p_client text, p_items jsonb)
+-- 前台：送出這位學員所有情境的最佳成績（{ "down-D": { "best": 81, "tries": 2 }, ... }），只會往上更新；p_nick＝挑戰暱稱（最多 10 字）
+drop function if exists public.submit_challenge(text, jsonb);
+create or replace function public.submit_challenge(p_client text, p_items jsonb, p_nick text default null)
  returns void language plpgsql security definer set search_path to 'public'
 as $function$
-declare k text; v jsonb; b int; t int;
+declare k text; v jsonb; b int; t int; nk text;
 begin
   if p_client is null or char_length(p_client) < 8 or char_length(p_client) > 100 then raise exception 'invalid client'; end if;
   if jsonb_typeof(p_items) <> 'object' then raise exception 'invalid items'; end if;
@@ -258,6 +268,12 @@ begin
       updated_at = now()
     where excluded.best > challenge_records.best or excluded.tries > challenge_records.tries;
   end loop;
+  nk := left(btrim(coalesce(p_nick, '')), 10);
+  if char_length(nk) >= 1 then
+    insert into challenge_players (client_id, nickname, updated_at) values (p_client, nk, now())
+    on conflict (client_id) do update set nickname = excluded.nickname, updated_at = now()
+    where challenge_players.nickname is distinct from excluded.nickname;
+  end if;
 end $function$;
 
 -- 結果準確度回饋（1–5 分，每次測驗限填一次）
@@ -332,9 +348,12 @@ end $function$;
 create or replace function public.admin_delete_result(pw text, p_id uuid)
  returns void language plpgsql security definer set search_path to 'public'
 as $function$
+declare c text;
 begin
   perform public._admin_guard(pw);
-  delete from challenge_records where client_id = (select client_id from disc_results where id = p_id);
+  select client_id into c from disc_results where id = p_id;
+  delete from challenge_records where client_id = c;
+  delete from challenge_players where client_id = c;
   delete from disc_results where id = p_id;
 end $function$;
 
@@ -346,11 +365,12 @@ begin
   perform public._admin_guard(pw);
   return coalesce((select jsonb_agg(jsonb_build_object(
       'client_id', c.client_id, 'done', c.n, 'avg', c.avg, 'tries', c.tries, 'updated_at', c.last,
-      'stars', c.stars, 'user_name', r.user_name, 'group_id', r.group_id) order by c.last desc)
+      'stars', c.stars, 'user_name', r.user_name, 'group_id', r.group_id, 'nickname', p.nickname) order by c.last desc)
     from (select client_id, count(*)::int as n, round(avg(best))::int as avg, sum(tries)::int as tries, max(updated_at) as last,
             sum(case when best >= 80 then 3 when best >= 55 then 2 else 1 end)::int as stars
           from challenge_records group by client_id) c
-    left join disc_results r on r.client_id = c.client_id), '[]'::jsonb);
+    left join disc_results r on r.client_id = c.client_id
+    left join challenge_players p on p.client_id = c.client_id), '[]'::jsonb);
 end $function$;
 
 -- 刪除某位學員的全部情境挑戰紀錄
@@ -360,6 +380,7 @@ as $function$
 begin
   perform public._admin_guard(pw);
   delete from challenge_records where client_id = p_client;
+  delete from challenge_players where client_id = p_client;
 end $function$;
 
 create or replace function public.admin_list_groups(pw text)

@@ -43,8 +43,15 @@ function chSave(d) { try { localStorage.setItem(CH_KEY, JSON.stringify(d)); } ca
 function chSync(d) {
   const items = {};
   Object.entries(d.items).forEach(([id, it]) => { if (chById(id)) items[id] = { best: it.best, tries: it.tries }; });
-  if (Object.keys(items).length) rpc("submit_challenge", { p_client: clientId, p_items: items }).catch(() => {});
+  if (Object.keys(items).length) rpc("submit_challenge", { p_client: clientId, p_items: items, p_nick: chNickGet() || null }).catch(() => {});
 }
+/* 挑戰暱稱：進入情境後、開始對話前必填；記在這個瀏覽器，下次進入情境會帶入上次輸入的暱稱（不帶入測評姓名）。
+   後台在學員沒做測評時顯示暱稱；做了測評就以測評姓名為準。 */
+const CH_NICK_KEY = "disc_challenge_nick", CH_NICK_MAX = 10;
+const chNickGet = () => { try { return (localStorage.getItem(CH_NICK_KEY) || "").trim().slice(0, CH_NICK_MAX); } catch { return ""; } };
+const chNickSet = v => { try { localStorage.setItem(CH_NICK_KEY, v); } catch {} };
+/* 劇本中的 {me} 換成暱稱；萬一沒有暱稱，連同後面的逗號一起拿掉（「{me}，找我？」→「找我？」）*/
+const chMe = (s, nick) => s == null ? s : nick ? String(s).split("{me}").join(nick) : String(s).replace(/\{me\}[，,、]?\s*/g, "");
 
 let chRun = null, chPickOpen = "", /* 目前展開的模式：""／"random"／"pick" */ chPickSel = { rel: "", type: "" };
 const chById = id => CH_SCENARIOS.find(s => s.id === id);
@@ -173,6 +180,10 @@ function chBrief(sc, mode) {
       <div class="ch-sec goal"><h3>🎯 你的目標</h3><p>${esc(sc.goal)}</p></div>
       ${mystery ? `<div class="ch-ident" id="chIdent"><h3>🕵️ 先猜猜看：${esc(sc.npc.name)} 最可能是哪一型？</h3>
         <div class="ch-ident-btns">${TYPES.map(t => `<button class="chip t-${t}" data-id="${t}" aria-pressed="false">${chTypeName(t)}</button>`).join("")}</div></div>` : ""}
+      <div class="ch-nick">
+        <label for="chNick"><b>👤 你的暱稱</b></label>
+        <input id="chNick" type="text" maxlength="${CH_NICK_MAX}" placeholder="請輸入暱稱" autocomplete="nickname" value="${esc(chNickGet())}" aria-required="true">
+      </div>
       <div class="imm-gorow"><button class="imm-go" id="chGo">開始對話</button></div>
     </div></div>`;
   window.scrollTo({ top: 0, behavior: "instant" });
@@ -182,19 +193,28 @@ function chBrief(sc, mode) {
     guess = guess === b.dataset.id ? null : b.dataset.id;
     $$("#chIdent [data-id]").forEach(x => { x.classList.toggle("on", x.dataset.id === guess); x.setAttribute("aria-pressed", x.dataset.id === guess); });
   });
-  $("#chGo").onclick = async e => {
-    e.target.disabled = true;
+  // 暱稱必填：沒填時「開始對話」不能按
+  const nickIn = $("#chNick"), goBtn = $("#chGo");
+  const nickVal = () => nickIn.value.trim().slice(0, CH_NICK_MAX);
+  const syncGo = () => { goBtn.disabled = !nickVal(); };
+  nickIn.oninput = syncGo;
+  nickIn.onkeydown = e => { if (e.key === "Enter" && !e.isComposing && !goBtn.disabled) goBtn.click(); };
+  syncGo();
+  goBtn.onclick = async e => {
+    const nick = nickVal(); if (!nick) { nickIn.focus(); return; }
+    e.target.disabled = true; nickIn.disabled = true;
+    chNickSet(nick);
     ChMusic.start(getChallengeCfg(SITE).music); // 在點擊當下啟動，瀏覽器才允許播放聲音
     // 過場幕還蓋著畫面時就先換成對話畫面，幕淡出後直接看到對話（不會再閃出一下前情提要頁）
-    await chCurtain("start", sc, mystery, () => { if ($("#chGo")) chStart(sc, mode, guess); }); // 過場期間已離開這個畫面就不開始
+    await chCurtain("start", sc, mystery, () => { if ($("#chGo")) chStart(sc, mode, guess, nick); }); // 過場期間已離開這個畫面就不開始
   };
 }
 function chExitToMenu() { ChMusic.stop(); chCurtainOff(); setImm(false); chRun = null; adaptTab = "challenge"; renderAdapt(); }
 
 /* ---------- 對話 ---------- */
-function chStart(sc, mode, guess) {
+function chStart(sc, mode, guess, nick) {
   const mystery = mode === "random", t = sc.type, ct = mystery ? "X" : t; // 隨機挑戰：整場對話都維持問號黑影與中性顏色
-  chRun = { sc, mode, guess, mystery, ct, cur: 0, picks: [], busy: false };
+  chRun = { sc, mode, guess, nick, mystery, ct, cur: 0, picks: [], busy: false };
   app.innerHTML = `<div class="ch-wrap ch-play">
     <div class="ch-top"><a class="imm-exit" href="#" id="chExit">離開</a>
       <div class="ch-steps" id="chSteps">${sc.rounds.map((r, i) => `<span class="ch-step${i === 0 ? " now" : ""}">${esc(r.stage)}</span>`).join("")}</div>
@@ -231,9 +251,9 @@ async function chRound() {
   const prevBad = r.cur > 0 && r.picks[r.cur - 1].opt.s === 0;
   $$("#chSteps .ch-step").forEach((s, i) => { s.classList.toggle("done", i < r.cur); s.classList.toggle("now", i === r.cur); });
   $("#chAsk").innerHTML = "";
-  const n = chPick(rd.n, prevBad);
+  const n = chMe(chPick(rd.n, prevBad), r.nick);
   if (n) { chScroll(chAppend(`<div class="ch-narr">${esc(n)}</div>`)); await chWait(500 * CH_PACE); }
-  const line = chLine(sc, r.cur, picks);
+  const line = chMe(chLine(sc, r.cur, picks), r.nick);
   if (line) { await chTyping(); if (!$("#chLog")) return; chScroll(chAppend(`<div class="ch-msg npc t-${r.ct}"><b>${esc(sc.npc.name)}</b>${esc(line)}</div>`)); }
   await chWait(1200 * CH_PACE); // 對方說完後，讓學員先讀一下（1.2 秒 × CH_PACE），再跳出「你怎麼開場？」與選項
   if (chRun !== r) return;
@@ -252,7 +272,7 @@ async function chAnswer(o) {
   chScroll(chAppend(`<div class="ch-msg me"><b>你</b>${esc(o.t)}</div>`));
   await chTyping(); if (!$("#chLog")) return;
   chSetMood(o.m, o.s);
-  chScroll(chAppend(`<div class="ch-msg npc t-${r.ct}"><b>${esc(sc.npc.name)}</b>${esc(o.r)}</div>`));
+  chScroll(chAppend(`<div class="ch-msg npc t-${r.ct}"><b>${esc(sc.npc.name)}</b>${esc(chMe(o.r, r.nick))}</div>`));
   r.busy = false;
   if (!last) { r.cur++; await chWait(700 * CH_PACE); if ($("#chLog")) chRound(); return; }
   $$("#chSteps .ch-step").forEach(s => { s.classList.add("done"); s.classList.remove("now"); });
@@ -329,14 +349,14 @@ function chFinish() {
   d.log = d.log.slice(0, 60);
   chSave(d);
   chSync(d);
-  chDebrief({ sc, picks: r.picks.map(p => p.i), pct, mode: r.mode, guess: r.guess, newBest: it.tries > 0 && pct > it.best, prevBest: it.best });
+  chDebrief({ sc, nick: r.nick, picks: r.picks.map(p => p.i), pct, mode: r.mode, guess: r.guess, newBest: it.tries > 0 && pct > it.best, prevBest: it.best });
 }
 /* 結算頁：成功機率、結局、精簡評語、逐回合回顧（抽屜式）*/
 function chDebrief(res) {
   setImm(true);
   const sc = res.sc, t = sc.type, rel = CH_REL[sc.rel], tier = chTier(res.pct), T = CH_TIER[tier], P = getType(adaptMap, t);
   const finalMood = tier === "good" ? "happy" : tier === "mid" ? "thinking" : (t === "D" || t === "C") ? "annoyed" : "hurt";
-  const rows = sc.rounds.map((rd, i) => ({ rd, o: rd.o[res.picks[i]], best: rd.o.reduce((a, b) => b.s > a.s ? b : a), line: chLine(sc, i, res.picks) }));
+  const rows = sc.rounds.map((rd, i) => ({ rd, o: rd.o[res.picks[i]], best: rd.o.reduce((a, b) => b.s > a.s ? b : a), line: chMe(chLine(sc, i, res.picks), res.nick) }));
   // 評語：只列這場沒選到最佳答案的回合重點（分數低的優先，最多 3 項）＋明顯的溝通慣性＋一句關鍵提醒
   const missed = rows.filter(x => x.o.s < 3).sort((a, b) => a.o.s - b.o.s).slice(0, 3);
   const habits = {}; rows.forEach(x => { if (x.o.s < 3 && x.o.h) habits[x.o.h] = (habits[x.o.h] || 0) + 1; });
@@ -372,7 +392,7 @@ function chDebrief(res) {
         <div class="ch-rev-body">
           <p class="ch-rev-w">${esc(x.o.w)}</p>
           ${x.o.s < 3 ? `<div class="ch-rev-best"><small>👍 建議回答</small><p>${esc(x.best.t)}</p><p class="ch-rev-why">${esc(x.best.w)}</p></div>` : ""}
-          <div class="ch-rev-mine">${x.line ? `<p><b>${esc(sc.npc.name)}：</b>${esc(x.line)}</p>` : ""}<p><b>你：</b>${esc(x.o.t)}</p><p><b>${esc(sc.npc.name)}：</b>${esc(x.o.r)}</p></div>
+          <div class="ch-rev-mine">${x.line ? `<p><b>${esc(sc.npc.name)}：</b>${esc(x.line)}</p>` : ""}<p><b>你：</b>${esc(x.o.t)}</p><p><b>${esc(sc.npc.name)}：</b>${esc(chMe(x.o.r, res.nick))}</p></div>
         </div></details>`; }).join("")}
     </div>
     <div class="ch-actions"><button class="ghost" id="chToMenu">回情境挑戰</button><button class="soft" id="chPrinciple">查看 ${TLABEL[t]} 型基本應對原則</button><button id="chAgain">🔁 再挑戰一次</button></div>

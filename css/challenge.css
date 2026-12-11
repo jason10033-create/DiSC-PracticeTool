@@ -32,6 +32,10 @@
 .ch-ident h3 { margin:0 0 10px; font-size:17px; }
 .ch-ident-btns { display:flex; flex-wrap:wrap; gap:8px; }
 .ch-ident-btns .chip.on { opacity:1; }
+/* 挑戰暱稱（開始對話前必填）*/
+.ch-nick { margin-top:16px; padding:14px 16px; border-radius:16px; background:var(--surface2); }
+.ch-nick label { display:block; font-size:16px; margin-bottom:8px; }
+.ch-nick input[type=text] { width:100%; max-width:320px; font-size:17px; padding:12px 14px; border-radius:14px; }
 
 /* 吉祥物：心情與動作 */
 .ch-av { position:relative; flex:none; display:inline-block; line-height:0; }
