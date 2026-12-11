@@ -70,12 +70,12 @@ function chMenu() {
   const allDone = done.length === CH_SCENARIOS.length, allGold = allDone && CH_SCENARIOS.every(s => starsOf(s) === 3);
   // 進度格：12 格（3 關係 × 4 風格），只顯示星星，不顯示情境標題
   const dots = CH_REL_ORDER.map(rel => `<div class="ch-prog-row"><span>${CH_REL[rel].label}</span>${TYPES.map(t => { const sc = CH_SCENARIOS.find(s => s.type === t && s.rel === rel), n = starsOf(sc);
-    return `<i class="ch-prog-dot t-${t}${n ? " on" : ""}" title="${CH_REL[rel].label}・${TLABEL[t]} 型：${n ? n + " 顆星" : "尚未挑戰"}">${n ? "★".repeat(n) : TLABEL[t]}</i>`; }).join("")}</div>`).join("");
+    const tip = `${CH_REL[rel].label}・${TLABEL[t]} 型：${n ? n + " 顆星" : "尚未挑戰"}（點選後在下方選擇挑戰）`;
+    return `<i class="ch-prog-dot t-${t}${n ? " on" : ""}" role="button" tabindex="0" data-sc="${sc.id}" title="${tip}" aria-label="${tip}">${n ? "★".repeat(n) : TLABEL[t]}</i>`; }).join("")}</div>`).join("");
   const T = getChallengeCfg(SITE).text; // 後台「彈性調適 → 情境挑戰設定」可調整的文字
   const opt = (v, label, sel) => `<option value="${v}"${sel === v ? " selected" : ""}>${label}</option>`;
   $("#adaptBody").innerHTML = `
     <div class="card ch-hero">
-      <div class="ch-hero-mk" aria-hidden="true">${TYPES.map(t => chAv(t, "sm")).join("")}</div>
       <div class="ch-hero-txt"><h2>${esc(T.heroTitle)}</h2>
         ${T.heroDesc.trim() ? `<p class="muted ch-pre">${esc(T.heroDesc)}</p>` : ""}
         <div class="ch-stats"><span><b>${done.length}</b> / ${CH_SCENARIOS.length} 已挑戰</span><span><b>${stars}</b> / ${CH_SCENARIOS.length * 3} ★</span><span>平均最佳成功率 <b>${done.length ? avg + "%" : "—"}</b></span></div>
@@ -127,6 +127,17 @@ function chMenu() {
   };
   $("#chSelRel").onchange = refresh; $("#chSelType").onchange = refresh; refresh();
   $("#chPickGo").onclick = () => { const sc = CH_SCENARIOS.find(s => s.type === chPickSel.type && s.rel === chPickSel.rel); if (sc) chBrief(sc, "pick"); };
+  // 進度格：點任一格＝展開「選擇挑戰」並帶入該格的關係與風格（首次或再次挑戰都一樣），由使用者自己按「進入情境」
+  $$(".ch-prog-dot[data-sc]").forEach(el => {
+    const go = () => {
+      const sc = CH_SCENARIOS.find(s => s.id === el.dataset.sc); if (!sc) return;
+      $("#chSelRel").value = sc.rel; $("#chSelType").value = sc.type; refresh();
+      if (chPickOpen !== "pick") setOpen("pick");
+      else $("#chPick").scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "nearest" });
+    };
+    el.onclick = go;
+    el.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } };
+  });
 }
 /* 成就：完成全部情境／全部三顆星 */
 function chAchieve(kind, missing) {
