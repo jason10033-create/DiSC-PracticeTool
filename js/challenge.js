@@ -22,7 +22,10 @@ const CH_HABIT = {
   C: "先談細節、流程或規範，少了溫度或速度"
 };
 const CH_SCORE = { 3: { tag: "最佳", cls: "best", icon: "👍" }, 2: { tag: "不錯", cls: "good", icon: "🙂" }, 1: { tag: "可以更好", cls: "mid", icon: "🤔" }, 0: { tag: "踩雷", cls: "bad", icon: "⚠️" } };
-const CH_TRUST = { 3: 14, 2: 6, 1: -6, 0: -16 };
+/* 對話中的「成功機率」：用目前為止的作答推估，前幾回合往 50% 收斂，最後一回合剛好等於結算頁的成功機率 */
+/* 對話節奏倍率：對方「輸入中」、旁白、出現選項、進下一回合的等待時間都乘上這個倍數 */
+const CH_PACE = 2.5;
+const chLivePct = (score, done, total) => done ? Math.round(50 + (chPct(score, done * 3) - 50) * done / total) : 50;
 const chPct = (score, max) => Math.round(10 + 85 * score / max); // 全選最佳＝95%，全部踩雷＝10%
 const chTier = p => p >= 80 ? "good" : p >= 55 ? "mid" : "bad";
 const CH_TIER = {
@@ -191,16 +194,16 @@ function chExitToMenu() { ChMusic.stop(); chCurtainOff(); setImm(false); chRun =
 /* ---------- 對話 ---------- */
 function chStart(sc, mode, guess) {
   const mystery = mode === "random", t = sc.type, ct = mystery ? "X" : t; // 隨機挑戰：整場對話都維持問號黑影與中性顏色
-  chRun = { sc, mode, guess, mystery, ct, cur: 0, picks: [], trust: 50, busy: false };
+  chRun = { sc, mode, guess, mystery, ct, cur: 0, picks: [], busy: false };
   app.innerHTML = `<div class="ch-wrap ch-play">
     <div class="ch-top"><a class="imm-exit" href="#" id="chExit">離開</a>
       <div class="ch-steps" id="chSteps">${sc.rounds.map((r, i) => `<span class="ch-step${i === 0 ? " now" : ""}">${esc(r.stage)}</span>`).join("")}</div>
       <span class="pill" style="background:var(--muted)">${CH_REL[sc.rel].label}</span>${chMusicBtn()}</div>
     <div class="imm-card ch-card t-${ct}">
       <div class="ch-head">
-        <div class="ch-av mood-ok" id="chAv">${chAv(t, "md", mystery)}<span class="ch-emo" id="chEmo"></span></div>
+        <div class="ch-avcol"><div class="ch-av mood-ok" id="chAv">${chAv(t, "md", mystery)}<span class="ch-emo" id="chEmo"></span></div><span class="ch-mood" title="對方此刻的心情"><b id="chMoodLbl">${CH_MOOD.ok.label}</b></span></div>
         <div class="ch-head-info"><b>${esc(sc.npc.name)}</b> <span class="pill ${mystery ? "" : "t-" + t}" style="${mystery ? "background:var(--muted)" : ""}">${mystery ? (guess ? `你猜：${TLABEL[guess]} 型` : "？型") : chTypeName(t)}</span><div class="muted small">${esc(sc.npc.role)}</div>
-          <div class="ch-trust" title="對方對你的信任與好感"><span>關係溫度</span><div class="ch-trust-bar"><i id="chTrust" style="width:50%"></i></div><span id="chMoodLbl" class="small muted">${CH_MOOD.ok.label}</span></div></div>
+          <div class="ch-trust" title="依你目前的回應，推估這次溝通能達成目標的機率"><span>成功機率</span><div class="ch-trust-bar"><i id="chTrust" style="width:50%"></i></div><span id="chPctLbl" class="ch-pct">50%</span></div></div>
       </div>
       <details class="ch-mini"><summary>📋 情境與目標</summary><p>${esc(sc.brief)}</p><p><b>🎯 你的目標：</b>${esc(sc.goal)}</p></details>
       <div class="ch-log" id="chLog" aria-live="polite"></div>
@@ -221,7 +224,7 @@ function chAppend(html) { const log = $("#chLog"); if (!log) return null; log.in
 function chScroll(el) { if (el) el.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "nearest" }); }
 async function chTyping() {
   const el = chAppend(`<div class="ch-msg npc typing"><span></span><span></span><span></span></div>`); chScroll(el);
-  await chWait(650); if (el) el.remove();
+  await chWait(650 * CH_PACE); if (el) el.remove();
 }
 async function chRound() {
   const r = chRun, sc = r.sc, rd = sc.rounds[r.cur], picks = r.picks.map(p => p.i);
@@ -229,10 +232,10 @@ async function chRound() {
   $$("#chSteps .ch-step").forEach((s, i) => { s.classList.toggle("done", i < r.cur); s.classList.toggle("now", i === r.cur); });
   $("#chAsk").innerHTML = "";
   const n = chPick(rd.n, prevBad);
-  if (n) { chScroll(chAppend(`<div class="ch-narr">${esc(n)}</div>`)); await chWait(500); }
+  if (n) { chScroll(chAppend(`<div class="ch-narr">${esc(n)}</div>`)); await chWait(500 * CH_PACE); }
   const line = chLine(sc, r.cur, picks);
   if (line) { await chTyping(); if (!$("#chLog")) return; chScroll(chAppend(`<div class="ch-msg npc t-${r.ct}"><b>${esc(sc.npc.name)}</b>${esc(line)}</div>`)); }
-  await chWait(1200); // 對方說完後，讓學員先讀 1.2 秒，再跳出「你怎麼開場？」與選項
+  await chWait(1200 * CH_PACE); // 對方說完後，讓學員先讀一下（1.2 秒 × CH_PACE），再跳出「你怎麼開場？」與選項
   if (chRun !== r) return;
   const opts = shuffle(rd.o.map((o, i) => ({ ...o, i })));
   const ask = $("#chAsk"); if (!ask) return;
@@ -251,7 +254,7 @@ async function chAnswer(o) {
   chSetMood(o.m, o.s);
   chScroll(chAppend(`<div class="ch-msg npc t-${r.ct}"><b>${esc(sc.npc.name)}</b>${esc(o.r)}</div>`));
   r.busy = false;
-  if (!last) { r.cur++; await chWait(700); if ($("#chLog")) chRound(); return; }
+  if (!last) { r.cur++; await chWait(700 * CH_PACE); if ($("#chLog")) chRound(); return; }
   $$("#chSteps .ch-step").forEach(s => { s.classList.add("done"); s.classList.remove("now"); });
   const ask = $("#chAsk");
   ask.innerHTML = `<div class="ch-end"><p class="muted">— 對話結束 —</p><button class="imm-go" id="chResult">查看結果</button></div>`;
@@ -266,11 +269,12 @@ async function chAnswer(o) {
 }
 function chSetMood(m, s) {
   const r = chRun, av = $("#chAv"); if (!av) return;
-  r.trust = Math.max(0, Math.min(100, r.trust + CH_TRUST[s]));
   av.className = "ch-av mood-" + m; void av.offsetWidth; av.classList.add("anim");
   $("#chEmo").textContent = CH_MOOD[m].emo;
   $("#chMoodLbl").textContent = CH_MOOD[m].label;
-  const bar = $("#chTrust"); bar.style.width = r.trust + "%"; bar.className = r.trust >= 65 ? "hi" : r.trust < 35 ? "lo" : "";
+  const p = chLivePct(r.picks.reduce((a, x) => a + x.opt.s, 0), r.picks.length, r.sc.rounds.length);
+  const bar = $("#chTrust"); bar.style.width = p + "%"; bar.className = p >= 80 ? "hi" : p < 55 ? "lo" : ""; // 顏色門檻同結算頁：≥80 溝通成功、<55 未達成
+  $("#chPctLbl").textContent = p + "%";
 }
 
 /* ---------- 音樂開關（對話畫面上方）---------- */
@@ -302,7 +306,7 @@ function chCurtain(kind, sc, mystery, beforeOut) {
     : `<div class="ch-cur-in"><p class="ch-cur-kicker">對話結束</p>
         <div class="ch-cur-dial"><span></span><span></span><span></span></div>
         <h2 class="ch-cur-title">結算中</h2>
-        <p class="ch-cur-sub">正在計算 ${esc(sc.npc.name)} 被你說服的機率…</p>
+        <p class="ch-cur-sub">正在總結這次對話的成功機率與溝通建議…</p>
         <div class="ch-cur-bar"><i></i></div></div>`;
   const ms = reduceMotion() ? 900 : 2500;
   el.style.setProperty("--dur", ms + "ms");

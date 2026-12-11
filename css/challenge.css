@@ -76,6 +76,10 @@
 .ch-trust-bar { flex:1; max-width:220px; height:10px; border-radius:99px; background:var(--surface2); overflow:hidden; }
 .ch-trust-bar i { display:block; height:100%; border-radius:99px; background:var(--I); transition:width .6s ease, background .6s; }
 .ch-trust-bar i.hi { background:var(--S); } .ch-trust-bar i.lo { background:var(--D); }
+.ch-pct { min-width:3.2em; font-variant-numeric:tabular-nums; }
+.ch-avcol { flex:none; display:flex; flex-direction:column; align-items:center; gap:4px; }
+.ch-mood { font-size:12px; color:var(--muted); white-space:nowrap; }
+.ch-mood b { color:var(--text); }
 .ch-mini { margin:10px 0 0; font-size:14px; }
 .ch-mini summary { cursor:pointer; color:var(--muted); font-weight:700; }
 .ch-mini p { margin:6px 0; }
