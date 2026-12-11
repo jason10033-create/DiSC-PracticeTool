@@ -503,6 +503,62 @@ create or replace function public.admin_delete_site(pw text, p_key text)
 as $function$
 begin perform public._admin_guard(pw); delete from site_content where key = p_key; end $function$;
 
+-- 網站回饋：頂部列「💬 給回饋」與情境挑戰結算頁的彈窗（四題皆非必填，至少回答一題；同一個瀏覽器再送出會覆蓋舊的；彈窗文字在 site_content 的 site_feedback）
+-- understand（看懂自己與識別他人）、helpful（彈性調適溝通）：1 非常沒幫助 … 5 非常有幫助；stars：1–5 顆星；comment：最多 100 字；nickname：送出當下的情境挑戰暱稱（後台以測評姓名為主）
+create table if not exists public.site_feedback (
+  client_id text primary key,
+  understand smallint check (understand between 1 and 5),
+  helpful smallint check (helpful between 1 and 5),
+  stars smallint check (stars between 1 and 5),
+  comment text check (char_length(comment) <= 100),
+  nickname text check (char_length(nickname) <= 10),
+  created_at timestamp with time zone default now() not null,
+  updated_at timestamp with time zone default now() not null
+);
+alter table public.site_feedback enable row level security; -- 沒有 policy → 前台只能走 RPC
+
+drop function if exists public.submit_site_feedback(text, integer, integer, text, text);
+create or replace function public.submit_site_feedback(p_client text, p_understand integer default null, p_helpful integer default null, p_stars integer default null, p_comment text default null, p_nick text default null)
+ returns void language plpgsql security definer set search_path to 'public'
+as $function$
+declare u int; h int; s int; c text; nk text;
+begin
+  if p_client is null or char_length(p_client) < 8 or char_length(p_client) > 100 then raise exception 'invalid client'; end if;
+  u := case when p_understand between 1 and 5 then p_understand end;
+  h := case when p_helpful between 1 and 5 then p_helpful end;
+  s := case when p_stars between 1 and 5 then p_stars end;
+  c := nullif(left(btrim(coalesce(p_comment, '')), 100), '');
+  nk := nullif(left(btrim(coalesce(p_nick, '')), 10), '');
+  if u is null and h is null and s is null and c is null then raise exception 'empty feedback'; end if;
+  insert into site_feedback (client_id, understand, helpful, stars, comment, nickname, created_at, updated_at)
+  values (p_client, u, h, s, c, nk, now(), now())
+  on conflict (client_id) do update set understand = excluded.understand, helpful = excluded.helpful, stars = excluded.stars, comment = excluded.comment,
+    nickname = coalesce(excluded.nickname, site_feedback.nickname), updated_at = now();
+end $function$;
+
+-- 後台「網站回饋」：姓名以測評姓名為主，其次情境挑戰暱稱（資料庫的，再其次送出當下的暱稱）
+create or replace function public.admin_list_site_feedback(pw text)
+ returns jsonb language plpgsql security definer set search_path to 'public'
+as $function$
+begin
+  perform public._admin_guard(pw);
+  return coalesce((select jsonb_agg(jsonb_build_object(
+      'client_id', f.client_id, 'understand', f.understand, 'helpful', f.helpful, 'stars', f.stars, 'comment', f.comment,
+      'user_name', r.user_name, 'group_id', r.group_id, 'nickname', coalesce(p.nickname, f.nickname),
+      'updated_at', f.updated_at) order by f.updated_at desc)
+    from site_feedback f
+    left join disc_results r on r.client_id = f.client_id
+    left join challenge_players p on p.client_id = f.client_id), '[]'::jsonb);
+end $function$;
+
+create or replace function public.admin_delete_site_feedback(pw text, p_client text)
+ returns void language plpgsql security definer set search_path to 'public'
+as $function$
+begin
+  perform public._admin_guard(pw);
+  delete from site_feedback where client_id = p_client;
+end $function$;
+
 -- ---------------------------------------------------------------------
 -- 教材圖片儲存空間（公開讀取；上傳／刪除只能透過 admin-media Edge Function，需管理員密碼）
 -- ---------------------------------------------------------------------

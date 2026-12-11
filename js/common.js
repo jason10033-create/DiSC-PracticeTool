@@ -114,6 +114,29 @@ function getChallengeCfg(site) {
   return { text, music: { mode: mode === "custom" && !safeUrl(m.url) ? "builtin" : mode, url: m.url || "", name: m.name || "", volume: vol } };
 }
 
+/* 網站回饋彈窗（js/site-feedback.js）的所有文字（site_content 的 site_feedback），後台「使用者回饋 → 網站回饋」編輯。
+   沒改過或清空的欄位沿用預設；說明類（SFB_OPTIONAL）清空＝不顯示。help／star 為選項文字陣列（help：非常有幫助→非常沒幫助；star：1→5 顆星）*/
+const SFB_DEF = {
+  btn: "給回饋", title: "💬 給我們回饋", intro: "每題都可以略過，回答其中一題就能送出。", again: "你之前填過，這次送出會更新上一次的回饋。",
+  q1: "1. 這個工具能幫助我看懂自己與識別他人？", q2: "2. 這個工具能幫助我彈性調適與他人的溝通？", q3: "3. 對於這個網站工具的評價？", q4: "4. 對於這個網站工具，我有任何的建議或回饋？",
+  help: ["非常有幫助", "有幫助", "普通", "沒有幫助", "非常沒幫助"], star: ["很不滿意", "不太滿意", "普通", "滿意", "非常滿意"],
+  placeholder: "選填，最多 100 字", cancel: "取消", submit: "送出", thanks: "謝謝你的回饋！",
+  invite: "🙌 這次情境演練對你有幫助嗎？花 30 秒告訴我們你的想法。", inviteBtn: "給回饋 →"
+};
+const SFB_OPTIONAL = ["intro", "again", "placeholder"];
+const SFB_FIELDS = [
+  ["入口", [["btn", "頂部列按鈕文字（手機版只顯示 💬）"], ["invite", "情境挑戰結算頁：邀請文字", 2], ["inviteBtn", "情境挑戰結算頁：按鈕文字"]]],
+  ["彈窗", [["title", "標題"], ["intro", "說明文字（清空＝不顯示）", 2], ["again", "填過的人再開啟時的提示（清空＝不顯示）", 2]]],
+  ["題目", [["q1", "第 1 題（幫助程度）"], ["q2", "第 2 題（幫助程度）"], ["q3", "第 3 題（星等）"], ["q4", "第 4 題（開放式）"], ["placeholder", "第 4 題輸入框提示文字（清空＝不顯示）"]]],
+  ["按鈕與訊息", [["cancel", "取消按鈕"], ["submit", "送出按鈕"], ["thanks", "送出成功訊息"]]]
+];
+function getSiteFb(site) {
+  const s = (site && site.site_feedback) || {};
+  const T = Object.fromEntries(Object.keys(SFB_DEF).filter(k => typeof SFB_DEF[k] === "string").map(k => [k, typeof s[k] === "string" && (s[k].trim() || SFB_OPTIONAL.includes(k)) ? s[k] : SFB_DEF[k]]));
+  const arr = (k, n) => Array.from({ length: n }, (_, i) => Array.isArray(s[k]) && typeof s[k][i] === "string" && s[k][i].trim() ? s[k][i] : SFB_DEF[k][i]);
+  return { ...T, help: arr("help", 5), star: arr("star", 5) };
+}
+
 /* 彈性調適「基本應對原則」頁的教材圖片區（site_content 的 adapt_images）：{ title, items:[{ url, caption, width, align, for }] }
    for＝"all"（每一型都顯示）或 D／I／S／C（只在選到該風格時顯示）；width／align 與教材圖片區塊相同。t＝目前選到的風格（尚未選＝null） */
 const ADAPT_IMG_TITLE = "補充教材";

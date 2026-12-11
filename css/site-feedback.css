@@ -1,0 +1,19 @@
+/* 網站回饋（js/site-feedback.js） */
+.sfb-btn { display:inline-flex; align-items:center; gap:6px; padding:6px 12px; border-radius:99px; font-size:14px; font-weight:700;
+  background:var(--surface2); color:var(--text); border:1px solid var(--line); flex:none; }
+.sfb-btn:hover { border-color:var(--brand); }
+@media (max-width:520px) { .sfb-btn .sfb-btn-t { display:none; } .sfb-btn { padding:6px 10px; } }
+
+.modal.sfb .card { max-width:480px; max-height:94vh; overflow:auto; }
+.sfb-q { border:0; padding:0; margin:14px 0 0; }
+.sfb-q legend { font-weight:700; padding:0; margin-bottom:8px; }
+.sfb-opts { display:flex; flex-wrap:wrap; gap:6px; }
+.sfb-opt { padding:7px 12px; font-size:14px; border-radius:99px; background:transparent; color:var(--text); border:1px solid var(--line); font-weight:400; }
+.sfb-opt.on { background:var(--brand); color:var(--brand-ink); border-color:var(--brand); font-weight:700; }
+.sfb-stars { display:flex; align-items:center; gap:2px; }
+.sfb-stars button { background:transparent; border:0; padding:2px 4px; font-size:30px; line-height:1; color:var(--line); }
+.sfb-stars button.on { color:#f5b301; }
+.sfb-stars span { margin-left:8px; }
+.sfb-q textarea { width:100%; box-sizing:border-box; resize:vertical; }
+
+.sfb-invite { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
