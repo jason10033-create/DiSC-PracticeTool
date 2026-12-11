@@ -1,8 +1,8 @@
 /* 首頁「DiSC 探索」三個互動區塊 */
 .dx { margin-top:36px; display:grid; gap:20px; }
 .dx-block { padding:26px 26px 22px; }
-.dx-title { font-size:28.8px; margin:0 0 6px; text-align:center; }
-.dx-hint { margin:0 0 12px; font-size:16.8px; text-align:center; }
+.dx-title { font-size:calc(28.8px * var(--dx-st,1)); margin:0 0 6px; text-align:center; }
+.dx-hint { margin:0 0 12px; font-size:calc(16.8px * var(--dx-sh,1)); text-align:center; }
 .dx-svg { display:block; width:100%; height:auto; user-select:none; -webkit-user-select:none; -webkit-tap-highlight-color:transparent; }
 .dx-svg text { font-family:inherit; }
 .dx-svg [role="button"] { cursor:pointer; outline:none; }
@@ -117,7 +117,7 @@ html:not(.mascot-on) .dx-pin .dx-say::after { display:none; }
 .dx-track { height:16px; border-radius:99px; background:var(--surface2); overflow:hidden; }
 .dx-track i { display:block; height:100%; background:var(--c); border-radius:99px; transition:width .25s; }
 .dx-bar em { font-style:normal; font-weight:800; text-align:right; }
-.dx-top { margin-top:12px; font-size:15px; } .dx-note { margin-top:12px; line-height:1.6; }
+.dx-top { margin-top:12px; font-size:15px; } .dx-note { margin-top:12px; line-height:1.6; font-size:calc(13px * var(--dx-sn,1)); }
 
 /* ---------- 最下方 ---------- */
 .dx-outro { text-align:center; padding:18px 12px 4px; }

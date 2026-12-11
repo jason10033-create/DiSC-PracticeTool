@@ -37,10 +37,13 @@ const DEFAULT_EXPLORE = {
   }
 };
 const EX_STYLE_KEYS = ["iD", "i", "iS", "Si", "S", "SC", "CS", "C", "CD", "DC", "D", "Di"]; // 轉盤上順時針（從正上方開始）
+/* 文字大小（％，100＝預設）：title＝三個區塊的主標題、hint＝標題下方的說明文字、note＝區塊三比例下方的補充文字 */
+const EX_SIZES_DEF = { title: 100, hint: 100, note: 100 };
+const exScale = (X, k) => Math.min(200, Math.max(50, +((X.sizes || {})[k]) || 100)) / 100;
 function getExplore(site) {
   const d = DEFAULT_EXPLORE, h = (site && site["home_explore"]) || {};
   const styles = {}; Object.keys(d.styles).forEach(k => styles[k] = { ...d.styles[k], ...((h.styles || {})[k] || {}) });
-  return { ...d, ...h, say: { ...d.say, ...(h.say || {}) }, styles };
+  return { ...d, ...h, say: { ...d.say, ...(h.say || {}) }, styles, sizes: { ...EX_SIZES_DEF, ...(h.sizes || {}) } };
 }
 
 /* ---------- SVG 小工具（角度：從正上方順時針，單位度）---------- */
@@ -148,7 +151,7 @@ function mixBarsHtml(pct) {
 
 /* ---------- 整個區塊 ---------- */
 function exploreHtml(X) {
-  return `<section class="dx" id="dxExplore">
+  return `<section class="dx" id="dxExplore" style="--dx-st:${exScale(X, "title")};--dx-sh:${exScale(X, "hint")};--dx-sn:${exScale(X, "note")}">
     <div class="card dx-block"><h2 class="dx-title">${esc(X.t1)}</h2>${X.hint1 ? `<p class="muted dx-hint">${esc(X.hint1)}</p>` : ""}
       <div class="dx-m1">${model1Svg()}${model1Pins(X)}</div><div class="dx-says-m"></div></div>
     <div class="card dx-block"><h2 class="dx-title">${esc(X.t2)}</h2>${X.hint2 ? `<p class="muted dx-hint">${esc(X.hint2)}</p>` : ""}
@@ -165,7 +168,7 @@ function bindExplore(root, X) {
   const act = (el, fn) => { el.addEventListener("click", fn); el.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fn(e); } }); };
 
   /* 區塊一：點亮／熄滅（可多選）*/
-  const m1 = $(".dx-m1", root), lit = new Set(), saysM = $(".dx-says-m", root);
+  const m1 = $(".dx-m1", root), lit = new Set(["D"]), saysM = $(".dx-says-m", root);
   const draw1 = () => {
     EX_ORDER.forEach(t => {
       const on = lit.has(t);
@@ -175,6 +178,7 @@ function bindExplore(root, X) {
     saysM.innerHTML = EX_ORDER.filter(t => lit.has(t)).map(t => `<div class="dx-say t-${t}">${exSayHtml(t, X)}</div>`).join("");
   };
   $$(".dx-seg, .dx-name", m1).forEach(el => act(el, () => { const t = el.dataset.t; lit.has(t) ? lit.delete(t) : lit.add(t); draw1(); }));
+  draw1(); // 預設亮起 D
 
   /* 區塊二：轉盤 */
   const svg2 = $(".dx-wheel-svg", root), wheel = $(".dx-wheel", root), info = $(".dx-info", root), lbls = $$(".dx-lbl", wheel);
@@ -192,9 +196,10 @@ function bindExplore(root, X) {
     if (spinning) return;
     const mid = EX_STYLE_KEYS.indexOf(k) * 30 + 15;
     let delta = ((-mid - rot) % 360 + 360) % 360;
+    if (!turns && delta > 180) delta -= 360; // 直接點選：走最短路徑（順時鐘或逆時鐘）；中間的「轉」一律順時鐘多轉幾圈
     if (!delta && !turns) return select2(k);
     rot += delta + 360 * turns;
-    const ms = motion ? 900 + turns * 650 + delta * 2 : 0;
+    const ms = motion ? 700 + turns * 650 + Math.abs(delta) * 3 : 0;
     select2(null); setRot(rot, ms); spinning = true; svg2.classList.add("spinning");
     setTimeout(() => { spinning = false; svg2.classList.remove("spinning"); select2(k); }, ms + 60);
   };
@@ -248,6 +253,7 @@ function bindExplore(root, X) {
   svg3.addEventListener("pointermove", e => { if (!drag) return; cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { const p = toSvg(e); place(p.x, p.y); }); });
   const end = () => { drag = false; };
   svg3.addEventListener("pointerup", end); svg3.addEventListener("pointercancel", end);
+  place(290, 244); // 預設點位：D 區左上方（亮色區域以 D 為主，帶一點 i、C、S）
 
   /* 回到四大功能 */
   $(".dx-back", root).onclick = () => {
@@ -292,10 +298,15 @@ async function exploreAdmin() {
       <label class="f">關注</label><input type="text" data-st="${k}" data-sf="focus" value="${esc(X.styles[k].focus)}"></div>`).join("")}</div>
     <h3 style="margin-top:20px">區塊三：風格比例與八大優先性</h3>${inp("t3", "標題")}${inp("hint3", "說明文字")}${inp("note3", "比例下方的補充說明", true)}
     <h3 style="margin-top:20px">最下方</h3>${inp("outro", "結語文字", true)}${inp("backBtn", "回到四大功能的按鈕文字")}
+    <h3 style="margin-top:20px">文字大小（三個區塊一起調整）</h3>
+    ${[["title", "主標題大小"], ["hint", "說明文字大小（標題下方）"], ["note", "補充文字大小（區塊三比例下方）"]].map(([k, label]) => `<div class="sizectl"><span class="small">${label}</span><input type="range" min="50" max="200" step="5" value="${X.sizes[k]}" data-dxsz="${k}" aria-label="${label}"><b data-dxszv="${k}">${X.sizes[k]}%</b><button type="button" class="ghost sm" data-dxszreset="${k}">預設</button></div>`).join("")}
     <div class="row" style="margin-top:16px"><button id="dxSave">💾 儲存首頁探索區塊</button><button class="ghost" id="dxReset" ${custom ? "" : "disabled"}>還原預設</button></div>`;
   view.appendChild(el);
+  $$("[data-dxsz]", el).forEach(r => r.oninput = () => { $(`[data-dxszv="${r.dataset.dxsz}"]`, el).textContent = r.value + "%"; });
+  $$("[data-dxszreset]", el).forEach(b => b.onclick = () => { const r = $(`[data-dxsz="${b.dataset.dxszreset}"]`, el); r.value = 100; r.oninput(); });
   $("#dxSave", el).onclick = e => busy(e.target, async () => {
-    const data = { say: {}, styles: {} };
+    const data = { say: {}, styles: {}, sizes: {} };
+    $$("[data-dxsz]", el).forEach(r => data.sizes[r.dataset.dxsz] = +r.value);
     $$("[data-x]", el).forEach(i => data[i.dataset.x] = i.value.trim());
     $$("[data-say]", el).forEach(i => data.say[i.dataset.say] = i.value.trim());
     $$("[data-st]", el).forEach(i => (data.styles[i.dataset.st] = data.styles[i.dataset.st] || {})[i.dataset.sf] = i.value.trim());
