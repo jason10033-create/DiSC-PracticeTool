@@ -150,9 +150,9 @@
     await cap(T.adapt3); await scrollTo(scrollY + 420, 1100); await wait(1500); await scrollTo(scrollY + 380, 1000); await wait(900);
     await scrollTo(0, 700);
 
-    // ⑤ 演練：情境挑戰（NEW）
+    // 情境挑戰（NEW）
     tag(""); await card(T.chCard, 2000); await cardOff();
-    tag("⑤ 演練・情境挑戰");
+    tag("NEW・情境挑戰");
     await click(await q('[data-tab="challenge"]'), { after: 700 });
     await q(".ch-hero"); await cap(T.ch1);
     const dots = [...document.querySelectorAll(".ch-prog-dot")];
