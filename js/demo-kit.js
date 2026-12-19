@@ -93,12 +93,12 @@ window.DK = (() => {
 
   /* ---------- 字幕／字卡 ---------- */
   /* cap(字幕, 旁白)：旁白不填就唸字幕本身；開啟 AI 旁白時，會先等上一句唸完才換字幕 */
-  const cap = async (text, say) => { await spoke(); speak(say ?? text); capEl.classList.remove("on"); await realWait(260 / SPEED); const [a, b] = String(text || "").split("\n"); capEl.innerHTML = `${a || ""}${b ? `<span class="l2">${b}</span>` : ""}`; if (text) capEl.classList.add("on"); };
+  const cap = async (text, say) => { await spoke(); speak(say ?? String(text || "").split("\n")[0]); /* 旁白只唸第一行（第二行字幕給觀眾看），控制影片長度 */ capEl.classList.remove("on"); await realWait(260 / SPEED); const [a, b] = String(text || "").split("\n"); capEl.innerHTML = `${a || ""}${b ? `<span class="l2">${b}</span>` : ""}`; if (text) capEl.classList.add("on"); };
   const tag = text => { tagEl.textContent = text || ""; tagEl.classList.toggle("on", !!text); };
   /* 字卡：c = { kick, title, sub, line, src, url, points:[…], stats:[[數字, 說明]…], orb:true }，ms＝停留時間（o.real 為 true 時是實際毫秒）；points / stats 會逐一出現 */
-  /* AI 旁白：唸 title＋sub（或 c.say 指定的話），points／stats 出現時逐一唸；kick、src、url 不唸。o.silent：不唸 */
+  /* AI 旁白：唸 title（或 c.say 指定的話），points／stats 出現時逐一唸；kick、src、url 不唸。o.silent：不唸 */
   const card = async (c, ms, o = {}) => {
-    if (!o.silent) { await spoke(); speak(c.say ?? [c.title, c.sub].filter(Boolean).join("。")); }
+    if (!o.silent) { await spoke(); speak(c.say ?? c.title); }   // 旁白預設只唸標題；要多唸請用 c.say
     cardEl.classList.toggle("instant", !!o.instant);
     cardEl.innerHTML = `${c.orb === false ? "" : ORB}${c.kick ? `<p class="kick">${c.kick}</p>` : ""}${c.title ? `<h1>${br(c.title)}</h1>` : ""}${c.sub ? `<p class="sub">${br(c.sub)}</p>` : ""}
       ${c.points ? `<div class="pts">${c.points.map((p, i) => `<div class="pt"><i style="background:${COLORS[i % 4]}"></i><span>${br(p)}</span></div>`).join("")}</div>` : ""}
@@ -114,9 +114,11 @@ window.DK = (() => {
 
   /* ---------- 操作 ---------- */
   const q = async (sel, ms = 9000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const e = document.querySelector(sel); if (e) return e; await realWait(100); } throw new Error("找不到畫面元素：" + sel); };
-  const reveal = async el => { const r = el.getBoundingClientRect(); if (r.top < 90 || r.bottom > innerHeight - 150) { window.scrollTo({ top: Math.max(0, scrollY + r.top - innerHeight / 2 + r.height / 2), behavior: "smooth" }); await wait(900); } };
-  const moveTo = async (el, o = {}) => { await reveal(el); const r = el.getBoundingClientRect(), x = r.left + r.width * (o.fx ?? 0.5), y = r.top + r.height * (o.fy ?? 0.5), d = o.dur ?? 0.8;
+  const reveal = async (el, o = {}) => { const r = el.getBoundingClientRect(); if (r.top < 90 || r.bottom > innerHeight - 150) { window.scrollTo({ top: Math.max(0, scrollY + r.top - innerHeight / 2 + r.height / 2), behavior: o.snap ? "instant" : "smooth" }); await wait(o.snap ? 60 : 900); } }; /* o.snap：快轉時直接跳到元素，不等平滑捲動 */
+  const moveTo = async (el, o = {}) => { await reveal(el, o); const r = el.getBoundingClientRect(), x = r.left + r.width * (o.fx ?? 0.5), y = r.top + r.height * (o.fy ?? 0.5), d = o.dur ?? 0.8;
     curEl.style.transitionDuration = d / SPEED + "s"; curEl.style.transform = `translate(${x}px,${y}px)`; await wait(d * 1000 + 60); };
+  /* 假滑鼠直接移到畫面座標（SVG 拖曳示範用）*/
+  const moveXY = async (x, y, d = 0.8) => { curEl.style.transitionDuration = d / SPEED + "s"; curEl.style.transform = `translate(${x}px,${y}px)`; await wait(d * 1000 + 30); };
   const ripple = () => { const m = /translate\(([-\d.]+)px,\s*([-\d.]+)px\)/.exec(curEl.style.transform); if (!m) return; const e = document.createElement("i"); e.className = "demoRip"; e.style.left = m[1] + "px"; e.style.top = m[2] + "px"; document.body.appendChild(e); setTimeout(() => e.remove(), 700); };
   const click = async (el, o = {}) => { await moveTo(el, o); ripple(); await wait(140); el.click(); await wait(o.after ?? 450); };
   /* 切換 checkbox 並觸發 change（後台開關用）*/
@@ -162,5 +164,8 @@ window.DK = (() => {
   /* 換頁（前台 → 後台），保留速度與主題參數 */
   const goPage = (href, extra = "") => { location.href = `${href}?auto=1${pass ? "&" + pass : ""}${extra}`; };
 
-  return { P, SPEED, SAY, speak, spoke, wait, realWait, cap, tag, card, cardOff, q, moveTo, click, toggle, type, scrollTo, scrollToEl, ff, cp, start, goPage };
+  /* 點 SVG 元素（SVG 沒有 .click()，改送 click 事件）*/
+  const tap = async (el, o = {}) => { await moveTo(el, o); ripple(); await wait(140); el.dispatchEvent(new MouseEvent("click", { bubbles: true })); await wait(o.after ?? 450); };
+
+  return { P, SPEED, SAY, speak, spoke, wait, realWait, cap, tag, card, cardOff, q, moveTo, moveXY, ripple, click, tap, toggle, type, scrollTo, scrollToEl, ff, cp, start, goPage };
 })();

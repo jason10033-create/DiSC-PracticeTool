@@ -28,6 +28,19 @@ try { sessionStorage.setItem("admin_pw", "demo"); } catch {}
       created_at: new Date(Date.UTC(2026, 10, day, 1, 5 + i * 2)).toISOString(), updated_at: new Date(Date.UTC(2026, 10, day, 1, 5 + i * 2)).toISOString() };
   }
   let ROWS = null; const rows = () => ROWS || (ROWS = [...NAMES1.map((n, i) => fakeRow(n, 0, i)), ...NAMES2.map((n, i) => fakeRow(n, 1, i))]);
+  /* 情境挑戰紀錄（虛構）：示範班級中大部分人有練習，另有 3 位只玩挑戰、沒做測評（顯示暱稱）*/
+  let CH = null;
+  const chRows = () => CH || (CH = [...rows().filter((_, i) => i % 4 !== 3).map((r, i) => ({ r, i })), ...["Kai", "Momo", "Ray"].map((nick, i) => ({ nick, i: 40 + i }))].map(({ r, nick, i }) => {
+    const done = 3 + Math.floor(rnd() * 10), avg = 58 + Math.floor(rnd() * 32), stars = Math.min(done * 3, Math.round(done * (avg >= 80 ? 2.7 : avg >= 66 ? 2.2 : 1.7)));
+    return { client_id: `demo-ch-${i}`, done, avg, tries: done + Math.floor(rnd() * 8), stars, updated_at: new Date(Date.UTC(2026, 11, 8 + (i % 9), 3, i)).toISOString(),
+      user_name: r ? r.user_name : null, group_id: r ? r.group_id : null, nickname: nick || null };
+  }).sort((a, b) => b.updated_at.localeCompare(a.updated_at)));
+  /* 網站回饋（虛構）*/
+  const FB_TXT = ["情境挑戰很像真的在跟主管對話", "快速判斷很好用，開會前看一下", "終於知道怎麼跟 C 型同事溝通", "", "希望有更多跨部門情境", "", "結算的慣性提醒很有感", "", "", "查應對建議很快"];
+  let FB = null;
+  const fbRows = () => FB || (FB = rows().filter((_, i) => i % 2 === 0).map((r, i) => ({ client_id: `demo-fb-${i}`, understand: rnd() < 0.7 ? 5 : (rnd() < 0.8 ? 4 : 3), helpful: rnd() < 0.7 ? 5 : (rnd() < 0.7 ? 4 : 3),
+    stars: rnd() < 0.75 ? 5 : 4, comment: FB_TXT[i % FB_TXT.length] || null, user_name: r.user_name, group_id: r.group_id, nickname: null,
+    updated_at: new Date(Date.UTC(2026, 11, 9 + (i % 8), 5, i)).toISOString() })));
 
   window.fetch = async (url, opts) => {
     const u = String(url), m = /\/rpc\/([a-z_]+)/.exec(u), fn = m && m[1];
@@ -36,6 +49,8 @@ try { sessionStorage.setItem("admin_pw", "demo"); } catch {}
     if (fn === "admin_get_config") { const j = await (await realFetch(u.replace("admin_get_config", "get_config"), { ...opts, body: "{}" })).json(); return json({ show_results: true, randomize: false, secondary_gap: 10, ...j, locks: j.locks || {} }); }
     if (fn === "admin_list_results") return json(rows());
     if (fn === "admin_list_groups") return json(GROUPS);
+    if (fn === "admin_list_challenges") return json(chRows());
+    if (fn === "admin_list_site_feedback") return json(fbRows());
     if (fn === "admin_list_articles") return realFetch(`${SUPABASE_URL}/rest/v1/articles?select=*&order=sort.asc`, { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } });
     if (fn && fn.startsWith("admin_")) return json(null); // 其他後台寫入：不送出
     return realFetch(url, opts);
