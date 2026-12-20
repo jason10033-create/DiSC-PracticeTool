@@ -59,6 +59,10 @@
   // 把元素捲到畫面中央（太高時對齊上緣）
   const center = (el, ms) => { const r = el.getBoundingClientRect(); return glide(scrollY + r.top - Math.max(70, (innerHeight - r.height) / 2), ms); };
   const imgReady = fig => { const im = fig && fig.querySelector("img"); return !im || (im.complete && im.naturalHeight) ? Promise.resolve() : new Promise(r => { im.addEventListener("load", r, { once: true }); setTimeout(r, 4000); }); };
+  /* 勾選「施測前請留意」「心態準備」的每一項：約原本的 2.5 倍速，需要時先平滑捲動，避免停頓（不顯示快轉標示）*/
+  const CHECK_K = 2.5;
+  const checkAll = async after => { const box = document.querySelector(".imm-checks"); if (box) { const b = box.getBoundingClientRect(); if (b.top < 90 || b.bottom > innerHeight - 190) await glide(scrollY + Math.min(b.top - 90, b.bottom - (innerHeight - 210)), 600); } /* 整個清單停在字幕上方，勾選途中就不用再捲動 */
+    for (const l of document.querySelectorAll(".imm-check")) { const r = l.getBoundingClientRect(); if (r.bottom > innerHeight - 170 || r.top < 90) await glide(scrollY + r.top - innerHeight * 0.35, 320); await click(l, { dur: 0.3 / CHECK_K, rip: 140 / CHECK_K, after: after / CHECK_K, fx: 0.92, noReveal: true }); } };
   const gone = async (sel, ms = 8000) => { const t0 = Date.now(); while (document.querySelector(sel) && Date.now() - t0 < ms) await realWait(80); };
 
   async function run() {
@@ -106,7 +110,7 @@
     // ② 知己：看懂自己 15 題（第 2 題起快轉）
     tag("② 知己"); await cap(T.self1); await click(await q('.feature[data-f="self"]'), { after: 700 });
     await cp("self-intro");
-    for (const l of document.querySelectorAll(".imm-check")) await click(l, { dur: 0.35, after: 160, fx: 0.92 });
+    await checkAll(160);
     await wait(300);
     await type(await q("#nm"), T.demoName, { per: 80, after: 250 });
     await click(await q("#go:not([disabled])"), { after: 700 });
@@ -130,7 +134,7 @@
     // ③ 知彼：識別他人（心態準備 → 快速判斷）
     tag("③ 知彼"); await cap(T.others1); await click(await q('.feature[data-f="others"]'), { after: 700 });
     if (await q("#mindGo", 4000).catch(() => null)) {
-      for (const l of document.querySelectorAll(".imm-check")) await click(l, { dur: 0.35, after: 220, fx: 0.92 });
+      await checkAll(220);
       await wait(400); await click(await q("#mindGo:not([disabled])"), { after: 600 });
       await cap(T.others2); await moveTo(await q("#goDetail"), { dur: 0.5 }); await wait(500);
       await click(await q("#goQuick"), { dur: 0.5, after: 700 });

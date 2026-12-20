@@ -114,13 +114,13 @@ window.DK = (() => {
 
   /* ---------- 操作 ---------- */
   const q = async (sel, ms = 9000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const e = document.querySelector(sel); if (e) return e; await realWait(100); } throw new Error("找不到畫面元素：" + sel); };
-  const reveal = async (el, o = {}) => { const r = el.getBoundingClientRect(); if (r.top < 90 || r.bottom > innerHeight - 150) { window.scrollTo({ top: Math.max(0, scrollY + r.top - innerHeight / 2 + r.height / 2), behavior: o.snap ? "instant" : "smooth" }); await wait(o.snap ? 60 : 900); } }; /* o.snap：快轉時直接跳到元素，不等平滑捲動 */
+  const reveal = async (el, o = {}) => { if (o.noReveal) return; const r = el.getBoundingClientRect(); if (r.top < 90 || r.bottom > innerHeight - 150) { window.scrollTo({ top: Math.max(0, scrollY + r.top - innerHeight / 2 + r.height / 2), behavior: o.snap ? "instant" : "smooth" }); await wait(o.snap ? 60 : 900); } }; /* o.snap：快轉時直接跳到元素，不等平滑捲動；o.noReveal：不自動捲動（呼叫端自己處理）*/
   const moveTo = async (el, o = {}) => { await reveal(el, o); const r = el.getBoundingClientRect(), x = r.left + r.width * (o.fx ?? 0.5), y = r.top + r.height * (o.fy ?? 0.5), d = o.dur ?? 0.8;
     curEl.style.transitionDuration = d / SPEED + "s"; curEl.style.transform = `translate(${x}px,${y}px)`; await wait(d * 1000 + 60); };
   /* 假滑鼠直接移到畫面座標（SVG 拖曳示範用）*/
   const moveXY = async (x, y, d = 0.8) => { curEl.style.transitionDuration = d / SPEED + "s"; curEl.style.transform = `translate(${x}px,${y}px)`; await wait(d * 1000 + 30); };
   const ripple = () => { const m = /translate\(([-\d.]+)px,\s*([-\d.]+)px\)/.exec(curEl.style.transform); if (!m) return; const e = document.createElement("i"); e.className = "demoRip"; e.style.left = m[1] + "px"; e.style.top = m[2] + "px"; document.body.appendChild(e); setTimeout(() => e.remove(), 700); };
-  const click = async (el, o = {}) => { await moveTo(el, o); ripple(); await wait(140); el.click(); await wait(o.after ?? 450); };
+  const click = async (el, o = {}) => { await moveTo(el, o); ripple(); await wait(o.rip ?? 140); el.click(); await wait(o.after ?? 450); }; /* o.rip：點擊光圈後到真正點下去的等待（毫秒）*/
   /* 切換 checkbox 並觸發 change（後台開關用）*/
   const toggle = async (el, o = {}) => { await moveTo(el, o); ripple(); await wait(140); el.checked = !el.checked; el.dispatchEvent(new Event("change", { bubbles: true })); await wait(o.after ?? 600); };
   /* 逐字輸入 */
