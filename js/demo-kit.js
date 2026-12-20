@@ -95,12 +95,12 @@ window.DK = (() => {
   /* cap(字幕, 旁白)：旁白不填就唸字幕本身；開啟 AI 旁白時，會先等上一句唸完才換字幕 */
   const cap = async (text, say) => { await spoke(); speak(say ?? String(text || "").split("\n")[0]); /* 旁白只唸第一行（第二行字幕給觀眾看），控制影片長度 */ capEl.classList.remove("on"); await realWait(260 / SPEED); const [a, b] = String(text || "").split("\n"); capEl.innerHTML = `${a || ""}${b ? `<span class="l2">${b}</span>` : ""}`; if (text) capEl.classList.add("on"); };
   const tag = text => { tagEl.textContent = text || ""; tagEl.classList.toggle("on", !!text); };
-  /* 字卡：c = { kick, title, sub, line, src, url, points:[…], stats:[[數字, 說明]…], orb:true }，ms＝停留時間（o.real 為 true 時是實際毫秒）；points / stats 會逐一出現 */
+  /* 字卡：c = { kick, title, titleSize（標題字級，例如 "clamp(30px,4vw,56px)"，並且不換行）, sub, line, src, url, points:[…], stats:[[數字, 說明]…], orb:true }，ms＝停留時間（o.real 為 true 時是實際毫秒）；points / stats 會逐一出現 */
   /* AI 旁白：唸 title（或 c.say 指定的話），points／stats 出現時逐一唸；kick、src、url 不唸。o.silent：不唸 */
   const card = async (c, ms, o = {}) => {
     if (!o.silent) { await spoke(); speak(c.say ?? c.title); }   // 旁白預設只唸標題；要多唸請用 c.say
     cardEl.classList.toggle("instant", !!o.instant);
-    cardEl.innerHTML = `${c.orb === false ? "" : ORB}${c.kick ? `<p class="kick">${c.kick}</p>` : ""}${c.title ? `<h1>${br(c.title)}</h1>` : ""}${c.sub ? `<p class="sub">${br(c.sub)}</p>` : ""}
+    cardEl.innerHTML = `${c.orb === false ? "" : ORB}${c.kick ? `<p class="kick">${c.kick}</p>` : ""}${c.title ? `<h1${c.titleSize ? ` style="font-size:${c.titleSize};white-space:nowrap"` : ""}>${br(c.title)}</h1>` : ""}${c.sub ? `<p class="sub">${br(c.sub)}</p>` : ""}
       ${c.points ? `<div class="pts">${c.points.map((p, i) => `<div class="pt"><i style="background:${COLORS[i % 4]}"></i><span>${br(p)}</span></div>`).join("")}</div>` : ""}
       ${c.stats ? `<div class="stats">${c.stats.map(([n, t]) => `<div class="stat"><b>${n}</b><span>${br(t)}</span></div>`).join("")}</div>` : ""}
       ${c.line ? `<p class="line">${br(c.line)}</p>` : ""}${c.src ? `<p class="src">${c.src}</p>` : ""}${c.url ? `<p class="url">${c.url}</p>` : ""}`;

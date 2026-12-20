@@ -2,13 +2,13 @@
    - 不寫入資料庫：submit_result／submit_feedback／submit_challenge／submit_site_feedback 都不送出，只把這次作答的結果暫存在記憶體
    - 不需要輸入功能解鎖密碼（get_config 回傳時把 locks 清空）
    - 「看懂自己」一開始視為尚未作答（從頭示範 15 題），作答完成後顯示「剛剛作答」算出的真實結果
-   - 瀏覽器儲存（情境挑戰進度、暱稱、心態準備勾選等）：示範開始前先備份並清空，離開這一頁時還原成原本的樣子
+   - 瀏覽器儲存（情境挑戰進度、暱稱、心態準備勾選、測評姓名等）：示範開始前先備份並清空，離開這一頁時還原成原本的樣子
    其他資料（教材、題目、四型內容、144 種組合建議、情境劇本）都讀取正式網站的真實內容。
    註：window.DEMO 不設為 true，讓「識別他人」示範新的心態準備 → 快速判斷流程（課後邀請影片 demo.html 不受影響）。*/
 window.DEMO = false;
 (() => {
   /* ---------- 瀏覽器儲存：備份 → 清空示範會用到的項目 → 離開時還原 ---------- */
-  const DEMO_KEYS = ["disc_challenge_v1", "disc_challenge_nick", "disc_mindset_ok"];
+  const DEMO_KEYS = ["disc_challenge_v1", "disc_challenge_nick", "disc_mindset_ok", "disc_name"];
   let snap = null;
   try { snap = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); snap[k] = localStorage.getItem(k); } DEMO_KEYS.forEach(k => localStorage.removeItem(k)); } catch { snap = null; }
   const restore = () => { if (!snap) return; try { localStorage.clear(); Object.entries(snap).forEach(([k, v]) => localStorage.setItem(k, v)); } catch {} };

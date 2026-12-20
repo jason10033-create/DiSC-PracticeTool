@@ -9,9 +9,9 @@
       src: "全球職場平均每人每週花 2.1 小時處理衝突（CPP Global Human Capital Report）" },
     home: "四個步驟：探索 → 知己 → 知彼 → 調適\n手機、電腦都能立即上手",
     explore1: "① 探索：沒學過 DiSC 也沒關係\n點一下，大家就來自我介紹",
-    explore2: "12 種細分風格\n轉到哪一型，就看它的目標與關注",
+    explore2: "12 種細分風格\n看看各種子風格的目標與關注有何不同",
     explore3: "每個人都是四種風格的混合體\n點選圓上任一點，模擬風格比例與八大優先性",
-    tools: "解密工具：圖文教材，幾分鐘看懂四種風格\n講師後台可隨時更新",
+    tools: "解密工具：圖文教材，幾分鐘看懂四種風格\n講師後台即時更新",
     self1: "② 知己：15 題自我測評\n每題選「最像我」與「最不像我」",
     self3: "立即計分，判讀 23 種結果類型\n一鍵下載專屬結果小卡",
     others1: "③ 知彼：識別他人\n心態準備：不貼標籤，大膽假設、小心求證",
@@ -20,29 +20,33 @@
     adapt1: "④ 調適：風格應對神器\n選好「自己」與「對方」的風格，144 種組合",
     adapt2: "再選關係方向：上對下、下對上、平行單位\n432 種情境，各有專屬說法",
     adapt3: "怎麼調整、避免踩雷、如何找到共識\n遇到卡關，1 分鐘就查得到",
-    chCard: { kick: "NEW・新功能上線", title: "情境挑戰", sub: "對話模擬：在真實對話前，先在這裡試試水溫", say: "全新功能：情境挑戰。在真實對話前，先在這裡試試水溫" },
+    chCard: { kick: "NEW・新功能上線", title: "情境挑戰", sub: "對話模擬：在真實對話前，先在這裡試試水溫", say: "情境挑戰。在真實對話前，先在這裡試試水溫" },
     ch1: "12 個科技業職場情境\n四種風格 × 上對下、下對上、平行單位",
     ch2: "隨機挑戰：不告訴你對方是哪一型\n只給行為線索，先猜猜看",
-    ch3: "對方先開口，你選一句最可能說的話\n他會即時回應，心情與成功機率跟著變",
+    ch3: "對方開口後，你選一句最可能說的話\nAI即時回應，心情與成功機率同步變化",
     ch4: "說法沒提到對方在意的點\n成功機率就往下掉",
     ch5: "換個對方在乎的說法\n對話重新燃起希望",
     ch6: "開頭、應對、深入、收尾\n4 個回合，走完一場真實對話",
-    ch7: "結算：成功機率、結局與評等\n同時揭曉對方的風格：你猜對了！",
+    ch7: "結算：成功機率、結局與評等\n同時揭曉對方的風格",
     ch8: "評語直接點出你的「溝通慣性」\n習慣用哪一型的方式說話，一看就懂",
     ch9: "逐回合回顧：每一句的建議說法與原因\n可以無限次重玩，直到拿滿三顆星",
     toolsArticle: "四種風格速覽",   // 解密工具示範：點開這篇，滑過 D、i、S、C
-    chScenario: "peer-I",          // 情境挑戰示範的情境：平行單位・i 型「業務答應客戶的客製化」
+    chScenario: "peer-C",          // 情境挑戰示範的情境：平行單位・C 型「品保不讓出貨」
     chNick: "Alex",
     toAdmin: { kick: "講師／HR 視角", title: "管理後台", sub: "一個後台，管理全部內容與學員成果" },
-    demoName: "Happyman"
+    demoName: "Alex"
   };
-  /* 情境挑戰示範的選擇（依選項文字比對）：前兩回合選「先談細節與流程」的說法（偏 C 型慣性），後兩回合選最佳說法 → 部分達成、並出現慣性診斷 */
-  const CH_PICKS = ["需求規格書，我們才能抓工時", "「直覺」比較難當作驗收標準", "分兩階段交付", "一頁需求摘要"];
+  /* 情境挑戰示範：猜對方是哪一型（D／I／S／C），以及 4 回合的選擇（依選項文字比對）
+     前兩回合選「熱情、拉關係」的說法（偏 i 型慣性，對 C 型不管用），後兩回合選最佳說法 → 部分達成、並出現慣性診斷 */
+  const CH_GUESS = "C";
+  const CH_PICKS = ["可以幫個忙通融一下嗎", "上一代產品的電路板跟這次幾乎一樣", "下午三點前給你", "測試計畫的樣本數"];
+  /* 「識別他人」快速判斷：第 1 題選 top（上）或 bottom（下），第 2 題選 left（左）或 right（右）→ 下＋左＝C 型 */
+  const QJ_V = "bottom", QJ_H = "left";
   /* 「看懂自己」示範作答：每題「最像我」與「最不像我」要選的風格（結果會是 i 型帶 D 或 S 傾向）*/
   const SELF_MOST = ["I", "I", "D", "I", "S", "I", "D", "I", "I", "S", "I", "D", "I", "S", "I"];
   const SELF_LEAST = ["C", "C", "S", "C", "C", "C", "C", "S", "C", "C", "D", "C", "C", "C", "S"];
   /* 作答快轉段的加速倍率（1 ＝ 原本速度）*/
-  const FF = 4;
+  const FF = 5;
   /* ================================================== */
 
   const { wait, realWait, cap, tag, card, cardOff, q, moveTo, moveXY, ripple, click, tap, type, scrollTo, scrollToEl, ff, cp, start, goPage } = DK;
@@ -70,7 +74,7 @@
     const blocks = [...document.querySelectorAll("#dxExplore .dx-block")];
     if (blocks.length === 3) {
       await center(blocks[0].querySelector(".dx-m1") || blocks[0], 1100); await cap(T.explore1);
-      for (const t of ["I", "S"]) { const seg = document.querySelector(`#dxExplore .dx-m1 .dx-seg[data-t="${t}"]`); if (seg) await tap(seg, { dur: 0.55, after: 1300 }); }
+      for (const t of ["I", "S", "C"]) { const seg = document.querySelector(`#dxExplore .dx-m1 .dx-seg[data-t="${t}"]`); if (seg) await tap(seg, { dur: 0.55, after: 1300 }); }
       await wait(900); await cp("explore1");
       await center(blocks[1], 1000); await cap(T.explore2);
       const hub = document.querySelector("#dxExplore .dx-hub"); if (hub) { await tap(hub, { dur: 0.55, after: 200 }); await realWait(3000); }
@@ -130,8 +134,8 @@
       await wait(400); await click(await q("#mindGo:not([disabled])"), { after: 600 });
       await cap(T.others2); await moveTo(await q("#goDetail"), { dur: 0.5 }); await wait(500);
       await click(await q("#goQuick"), { dur: 0.5, after: 700 });
-      await click(await q('[data-pick="top"]'), { dur: 0.6, after: 1300 });
-      await click(await q('[data-pick="right"]'), { dur: 0.6, after: 1300 });
+      await click(await q(`[data-pick="${QJ_V}"]`), { dur: 0.6, after: 1300 });
+      await click(await q(`[data-pick="${QJ_H}"]`), { dur: 0.6, after: 1300 });
       await q(".qr-card"); await cap(T.others3); await cp("others-result"); await wait(2600);
     }
     await home();
@@ -165,7 +169,7 @@
     try { await click(await q("#chRandGo"), { after: 300 }); } finally { Math.random = rnd; }
     await q(".ch-brief"); await cap(T.ch2); await wait(1200);
     const ident = await q("#chIdent"); await scrollToEl(ident, 160, 900);
-    await click(await q('#chIdent [data-id="I"]'), { dur: 0.5, after: 500 });
+    await click(await q(`#chIdent [data-id="${CH_GUESS}"]`), { dur: 0.5, after: 500 });
     await type(await q("#chNick"), T.chNick, { per: 110, after: 300 });
     await click(await q("#chGo:not([disabled])"), { after: 200 });
     await gone("#chCurtain", 9000);
