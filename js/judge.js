@@ -24,7 +24,7 @@
     ch1: "12 個科技業職場情境\n四種風格 × 上對下、下對上、平行單位",
     ch2: "隨機挑戰：不告訴你對方是哪一型\n只給行為線索，先猜猜看",
     ch3: "對方開口後，你選一句最可能說的話\nAI即時回應，心情與成功機率同步變化",
-    ch4: "說法沒提到對方在意的點\n成功機率就往下掉",
+    ch4: "糟糕!說法沒提到對方在意的點\n成功機率就往下掉",
     ch5: "換個對方在乎的說法\n對話重新燃起希望",
     ch6: "開頭、應對、深入、收尾\n4 個回合，走完一場真實對話",
     ch7: "結算：成功機率、結局與評等\n同時揭曉對方的風格",
@@ -49,7 +49,7 @@
   const FF = 5;
   /* ================================================== */
 
-  const { wait, realWait, cap, tag, card, cardOff, q, moveTo, moveXY, ripple, click, tap, type, scrollTo, scrollToEl, ff, cp, start, goPage } = DK;
+  const { wait, realWait, spoke, cap, tag, card, cardOff, q, moveTo, moveXY, ripple, click, tap, type, scrollTo, scrollToEl, ff, cp, start, goPage } = DK;
   const home = async () => { const b = document.querySelector('.wrap a[href="#/"], a.imm-back'); if (b && b.offsetParent) await click(b, { dur: 0.5 }); else location.hash = "#/"; await q(".feature"); await wait(400); window.scrollTo({ top: 0, behavior: "instant" }); };
   const optIdx = (opts, t) => Math.max(0, opts.findIndex(o => o.type === t));
   // 自己控制的平滑捲動（圖片延遲載入時，瀏覽器內建的 smooth 捲動偶爾會被打斷）
@@ -140,7 +140,7 @@
       await click(await q("#goQuick"), { dur: 0.5, after: 700 });
       await click(await q(`[data-pick="${QJ_V}"]`), { dur: 0.6, after: 1300 });
       await click(await q(`[data-pick="${QJ_H}"]`), { dur: 0.6, after: 1300 });
-      await q(".qr-card"); await cap(T.others3); await cp("others-result"); await wait(2600);
+      await q(".qr-card"); await cap(T.others3); await cp("others-result"); await wait(1200); await spoke(); await realWait(2000);   /* 旁白唸完後，C 謹慎型的結果畫面至少再停 2 秒 */
     }
     await home();
 
