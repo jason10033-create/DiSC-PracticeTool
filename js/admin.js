@@ -222,21 +222,22 @@ async function vTools() {
   $$("[data-up]").forEach(b => b.onclick = move(b.dataset.up, -1));
   $$("[data-down]").forEach(b => b.onclick = move(b.dataset.down, 1));
 }
-const BTYPES = { heading: "標題", text: "文字", image: "圖片", video: "影片", pdf: "PDF", callout: "提示框", link: "連結" };
+const BTYPES = { heading: "標題", text: "文字", image: "圖片", video: "影片", pdf: "PDF", callout: "提示框", link: "連結", ...TB_TYPES };
 function articleEditor(cats = []) {
-  const e = editing;
+  const e = editing, opened = new WeakSet(); // 進階區塊（FAQ／插圖卡片／觀念卡）預設收合，新增的自動展開
   $("#view").innerHTML = `<div class="card"><div class="row between"><h2>${e.id ? "編輯教材" : "新增教材"}</h2><button class="ghost" id="cancel">← 返回列表</button></div>
     <label class="f">標題</label><input type="text" id="aTitle" value="${esc(e.title)}">
     <label class="f">簡介（顯示於列表）</label><input type="text" id="aSum" value="${esc(e.summary)}">
     <label class="f">分類</label><select id="aCat" style="max-width:260px"><option value="">未分類</option>${cats.map(c => `<option value="${c.id}" ${e.category_id === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select>
     <label class="switch" style="margin-top:12px"><input type="checkbox" id="aPub" ${e.published ? "checked" : ""}> 公開給學員</label>
     <h3 style="margin-top:20px">內容區塊</h3><div id="blocks"></div>
-    <div class="row" style="margin-top:12px">${Object.entries(BTYPES).map(([k, t]) => `<button class="soft sm" data-add="${k}">＋ ${t}</button>`).join("")}</div>
+    <div class="tb-adds">${[["基本", k => !TB_TYPES[k]], ["進階版面", k => TB_TYPES[k]]].map(([n, f]) => `<div><span>${n}</span>${Object.entries(BTYPES).filter(([k]) => f(k)).map(([k, t]) => `<button class="soft sm" data-add="${k}">＋ ${t}</button>`).join("")}</div>`).join("")}</div>
     <div class="row between" style="margin-top:20px"><button class="ghost" id="preview">👁 預覽</button><button id="save">💾 儲存教材</button></div>
     <div id="pv" class="hidden" style="margin-top:16px;border-top:2px solid var(--line);padding-top:8px"></div></div>`;
   const drawBlocks = () => {
-    $("#blocks").innerHTML = e.blocks.map((b, i) => `<div class="blockedit"><div class="row between"><b>${i + 1}. ${BTYPES[b.type]}</b>
-      <span><button class="ghost sm" data-mv="${i}:-1">↑</button> <button class="ghost sm" data-mv="${i}:1">↓</button> <button class="danger sm" data-rm="${i}">✕</button></span></div>${blockFields(b, i)}</div>`).join("") || `<p class="muted">尚無內容，請使用下方按鈕新增區塊。</p>`;
+    $("#blocks").innerHTML = e.blocks.map((b, i) => `<div class="blockedit"><div class="row between"><b>${i + 1}. ${BTYPES[b.type] || esc(b.type)}${TB_TYPES[b.type] ? ` <span class="muted">${esc(tbName(b))}</span>` : ""}</b>
+      <span>${TB_TYPES[b.type] ? `<button class="soft sm" data-fold="${i}">${opened.has(b) ? "收合" : "✏️ 編輯"}</button> ` : ""}<select data-ins="${i}" class="sm" style="width:auto;display:inline-block" title="在這個區塊下面插入新的區塊"><option value="">＋ 在下面插入…</option>${Object.entries(BTYPES).map(([k, t]) => `<option value="${k}">${t}</option>`).join("")}</select>
+      <button class="ghost sm" data-mv="${i}:-1">↑</button> <button class="ghost sm" data-mv="${i}:1">↓</button> <button class="danger sm" data-rm="${i}">✕</button></span></div>${TB_TYPES[b.type] && !opened.has(b) ? "" : blockFields(b, i)}</div>`).join("") || `<p class="muted">尚無內容，請使用下方按鈕新增區塊。</p>`;
   };
   const blockFields = (b, i) => {
     const inp = (f, ph = "", ta = false) => ta ? `<textarea data-bi="${i}" data-f="${f}" placeholder="${ph}">${esc(b[f] || "")}</textarea>` : `<input type="text" data-bi="${i}" data-f="${f}" placeholder="${ph}" value="${esc(b[f] || "")}">`;
@@ -252,39 +253,47 @@ function articleEditor(cats = []) {
             <input type="range" min="10" max="100" step="5" value="${w}" data-bi="${i}" data-f="width" style="max-width:240px">
             <span class="small" data-wv="${i}" style="min-width:42px"><b>${w}%</b></span>
             <b class="small" style="margin-left:8px">對齊</b>
-            <select data-bi="${i}" data-f="align" style="max-width:110px">${[["left", "靠左"], ["center", "置中"], ["right", "靠右"]].map(([v, t]) => `<option value="${v}" ${(b.align || "left") === v ? "selected" : ""}>${t}</option>`).join("")}</select></div>`;
+            <select data-bi="${i}" data-f="align" style="max-width:110px">${[["left", "靠左"], ["center", "置中"], ["right", "靠右"]].map(([v, t]) => `<option value="${v}" ${(b.align || "left") === v ? "selected" : ""}>${t}</option>`).join("")}</select></div>
+          <label class="switch" style="margin-top:10px"><input type="checkbox" data-bi="${i}" data-f="plate" ${b.plate ? "checked" : ""}> 深色模式加淺色底板<span class="small muted">（透明背景、深色文字的圖請勾選，深色模式才看得清楚）</span></label>`;
       }
       case "video": return inp("url", "影片網址（YouTube / Vimeo / mp4 檔案）") + inp("caption", "說明（選填）") + up("video/*");
       case "pdf": return inp("url", "PDF 網址") + inp("caption", "顯示名稱（選填）") + up("application/pdf");
       case "link": return inp("text", "按鈕文字") + inp("url", "連結網址");
+      default: return tbFields(b, i); // FAQ、插圖卡片、觀念卡、快速目錄（js/teach-blocks-admin.js）
     }
   };
   drawBlocks();
   $("#cancel").onclick = () => { editing = null; vTools(); };
-  $$("[data-add]").forEach(b => b.onclick = () => { e.blocks.push({ type: b.dataset.add, ...(b.dataset.add === "callout" ? { tone: "info" } : {}) }); drawBlocks(); });
+  const newBlock = type => { const b = TB_NEW[type] ? TB_NEW[type]() : { type, ...(type === "callout" ? { tone: "info" } : {}) }; opened.add(b); return b; };
+  $$("[data-add]").forEach(b => b.onclick = () => { e.blocks.push(newBlock(b.dataset.add)); drawBlocks(); });
   const bl = $("#blocks");
   bl.addEventListener("input", ev => {
     const t = ev.target; if (t.dataset.bi === undefined) return;
     if (t.dataset.f === "width") { e.blocks[+t.dataset.bi].width = +t.value; $(`[data-wv="${t.dataset.bi}"]`, bl).innerHTML = `<b>${t.value}%</b>`; return; }
-    e.blocks[+t.dataset.bi][t.dataset.f] = t.value;
+    const b = e.blocks[+t.dataset.bi], o = t.dataset.it === undefined ? b : b.items[+t.dataset.it];
+    o[t.dataset.f] = t.type === "checkbox" ? t.checked : t.value;
   });
   bl.addEventListener("click", ev => {
     const t = ev.target.closest("button"); if (!t) return;
-    if (t.dataset.rm !== undefined) { e.blocks.splice(+t.dataset.rm, 1); drawBlocks(); }
+    if (t.dataset.fold !== undefined) { const b = e.blocks[+t.dataset.fold]; opened.has(b) ? opened.delete(b) : opened.add(b); return drawBlocks(); }
+    if (tbAdminClick(t, e.blocks)) return drawBlocks();
+    if (t.dataset.rm !== undefined) { const b = e.blocks[+t.dataset.rm]; if (TB_TYPES[b.type] && b.type !== "toc" && !confirm(`確定刪除整個「${TB_TYPES[b.type]} ${tbName(b)}」區塊？`)) return; e.blocks.splice(+t.dataset.rm, 1); drawBlocks(); }
     if (t.dataset.mv) { const [i, d] = t.dataset.mv.split(":").map(Number), j = i + d; if (e.blocks[j]) { [e.blocks[i], e.blocks[j]] = [e.blocks[j], e.blocks[i]]; drawBlocks(); } }
   });
   bl.addEventListener("change", async ev => {
-    const t = ev.target; if (t.dataset.up === undefined || !t.files[0]) return;
-    const i = +t.dataset.up, st = $(`[data-st="${i}"]`, bl); st.textContent = "上傳中…"; t.disabled = true;
+    const t = ev.target;
+    if (t.dataset.ins !== undefined) { if (t.value) { e.blocks.splice(+t.dataset.ins + 1, 0, newBlock(t.value)); drawBlocks(); } return; }
+    if (t.dataset.up === undefined || !t.files[0]) return;
+    const i = +t.dataset.up, it = t.dataset.upit, st = $(`[data-st="${it === undefined ? i : i + "-" + it}"]`, bl); st.textContent = "上傳中…"; t.disabled = true;
     try {
       const fd = new FormData(); fd.append("password", PW); fd.append("file", t.files[0]);
       const r = await fetch(MEDIA_FN, { method: "POST", headers: { apikey: SUPABASE_KEY }, body: fd }), j = await r.json();
       if (!r.ok) throw new Error(j.error || "上傳失敗");
-      e.blocks[i].url = j.url; if (!e.blocks[i].caption && e.blocks[i].type === "pdf") e.blocks[i].caption = j.name; drawBlocks(); toast("上傳完成");
+      (it === undefined ? e.blocks[i] : e.blocks[i].items[+it]).url = j.url; if (!e.blocks[i].caption && e.blocks[i].type === "pdf") e.blocks[i].caption = j.name; drawBlocks(); toast("上傳完成");
     } catch (err) { st.textContent = "上傳失敗：" + err.message; t.disabled = false; }
   });
   const sync = () => { e.title = $("#aTitle").value.trim(); e.summary = $("#aSum").value.trim(); e.published = $("#aPub").checked; e.category_id = $("#aCat").value || null; };
-  $("#preview").onclick = () => { sync(); const p = $("#pv"); p.classList.toggle("hidden"); p.innerHTML = `<h1>${esc(e.title)}</h1><p class="muted">${esc(e.summary)}</p>${e.blocks.map(renderBlock).join("")}`; };
+  $("#preview").onclick = () => { sync(); const p = $("#pv"); p.classList.toggle("hidden"); p.innerHTML = `<h1>${esc(e.title)}</h1><p class="muted">${esc(e.summary)}</p>${renderBlocks(e.blocks)}`; };
   $("#save").onclick = ev => busy(ev.target, async () => {
     sync(); if (!e.title) return toast("請輸入標題");
     e.id = await A("admin_upsert_article", { r: e }); toast("已儲存"); editing = null; vTools();
@@ -348,7 +357,8 @@ async function vQuestions(kind) {
   const qs = await select("questions", `kind=eq.${kind}&order=sort.asc,updated_at.asc`);
   CFG = await A("admin_get_config");
   const isSelf = kind === "self";
-  const sr = isSelf ? getSelfResult(Object.fromEntries((await select("site_content", "key=eq.self_result&select=key,data")).map(r => [r.key, r.data]))) : null;
+  const siteQ = isSelf ? Object.fromEntries((await select("site_content", "key=in.(self_result,self_extra)&select=key,data")).map(r => [r.key, r.data])) : {};
+  const sr = isSelf ? getSelfResult(siteQ) : null;
   $("#view").innerHTML = `
   ${isSelf ? `<div class="card"><h2>⚙️ 測評設定</h2>
     <label class="switch"><input type="checkbox" id="cRand" ${CFG.randomize ? "checked" : ""}> 題目順序隨機打亂（每位填答者不同；四個選項一律隨機排列）</label>
@@ -363,10 +373,11 @@ async function vQuestions(kind) {
     <div class="sizectl"><span class="small">文字大小</span><input type="range" min="50" max="250" step="5" id="srHlSize" value="${Math.min(250, Math.max(50, +sr.highlightSize || 100))}" aria-label="提示文字大小"><b id="srHlSizeV">${Math.min(250, Math.max(50, +sr.highlightSize || 100))}%</b><button type="button" class="ghost sm" id="srHlSizeReset">預設</button></div>
     <p class="small muted" style="margin:10px 0 4px">預覽（學員結果頁看到的樣子）：</p>
     <div class="home-preview"><div class="hl-note" id="srHlPrev"></div></div>
-    <p><button id="saveSr">儲存結果頁設定</button></p></div>` : ""}
+    <p><button id="saveSr">儲存結果頁設定</button></p></div>${selfExtraHtml(getSelfExtra(siteQ))}` : ""}
   <div class="card" style="margin-top:16px"><div class="row between"><h2>${isSelf ? "🪞 看懂自己：題目" : "🔍 識別他人：題目"}（共 ${qs.length} 題）</h2><button id="addQ">＋ 新增題目</button></div>
     <p class="muted">${isSelf ? "每題四個行為描述，各自對應一種風格；填答者選出「最像」與「最不像」。" : "每題四個行為線索，各自對應一種風格；填答者選出最符合該人的一項。"}修改後請按該題的「儲存」。</p>
     <div id="qlist">${qs.map((q, i) => qCard(q, i, qs.length)).join("")}</div></div>`;
+  if (isSelf) selfExtraBind(() => vQuestions(kind));
   if (isSelf) $("#saveCfg").onclick = e => busy(e.target, async () => {
     await A("admin_update_config", { patch: { randomize: $("#cRand").checked, show_results: $("#cShow").checked, secondary_gap: +$("#cGap").value || 0 } }); toast("已儲存設定");
   });
@@ -561,9 +572,9 @@ async function vResultTypes(kind) {
   if (!keys.includes(rtSel[kind])) rtSel[kind] = keys[0];
   const groups = isSelf
     ? [["單一主型（可帶輔型）", keys.filter(k => k.startsWith("style:"))], ["雙型並重", keys.filter(k => k.startsWith("dual:"))], ["三型並重", keys.filter(k => k.startsWith("triple:"))], ["四型均衡", ["quad"]]]
-    : [["單一最可能的類型", keys.filter(k => k.startsWith("o1:"))], ["兩個類型接近", keys.filter(k => k.startsWith("o2:"))]];
+    : [["單一最可能的類型", keys.filter(k => k.startsWith("o1:"))], ["兩個類型接近（在圓形上相鄰）", keys.filter(k => /^o2:(DI|IS|SC|DC)$/.test(k))], ["還不能判斷", keys.filter(k => /^(o2:(DS|IC)|o0)$/.test(k))]];
   const sampleR = key => { const scores = SELF_SAMPLE[key]; return { scores, style: key.startsWith("style:") ? key.slice(6) : judgeStyle(scores, 10).style }; };
-  const baseOf = key => isSelf ? selfModel(sampleR(key), analyzeScores(SELF_SAMPLE[key]), amap) : othersModel(othersCalc(OTHERS_SAMPLE[key]).cands);
+  const baseOf = key => isSelf ? selfModel(sampleR(key), analyzeScores(SELF_SAMPLE[key]), amap) : othersModel(othersCalc(OTHERS_SAMPLE[key]));
   const sameJson = (a, b) => JSON.stringify(a || {}) === JSON.stringify(b || {});
 
   const draw = () => {
@@ -594,7 +605,7 @@ async function vResultTypes(kind) {
     const preview = () => {
       const o = { [sel]: draft() };
       $("#rtPreview").innerHTML = isSelf
-        ? `<p class="muted">範例同學 的 DiSC 風格</p>${selfResultHtml(sampleR(sel), amap, o).html}`
+        ? `<p class="muted">範例同學 的 DiSC 風格</p>${selfResultHtml(sampleR(sel), amap, o, siteMap["self_extra"]).html}`
         : othersResultHtml(OTHERS_SAMPLE[sel], o, note).html;
     };
     preview();
@@ -627,6 +638,8 @@ async function vLogic(kind) {
       <p><b>4. 主型</b>：分數最高者；同分時依 D → i → S → C 順序。</p>
       <p><b>5. 輔型</b>：在圓形模型中，取主型<b>相鄰兩型</b>（D 相鄰 i、C；i 相鄰 D、S；S 相鄰 i、C；C 相鄰 S、D）中分數較高者；當「主型分數 − 該相鄰型分數 ≤ ${cfg.secondary_gap}」時，視為輔型成立，否則只顯示主型。此門檻可於「題目與設定」調整。</p>
       <p><b>5-1. 分數接近時（只影響學員看到的說明文字）</b>：每題約影響 3.3 分。依序判定——①<b>四型均衡</b>：四個分數最高與最低相差 ≤ ${CLOSE_GAP.quad} 分；②<b>三高一低</b>：最高與第三高相差 ≤ ${CLOSE_GAP.triple} 分（且不符合①），不分主型輔型，說明三個偏高、一個偏低；③<b>雙型並重</b>：最高與第二高相差 ≤ ${CLOSE_GAP.dual} 分（且不符合①②），同時呈現兩種組合（相鄰風格如 DC／CD、iS／Si，對角的 D／S、i／C 另有說明）；④其餘為單一主型，沿用上述主型＋輔型。後台儲存的風格代碼與統計仍依第 4～5 點計算，不受影響。</p>
+      <p><b>5-2. 加問</b>：做完 ${n} 題後，如果最高與第二高相差 ${TB_NEAR.top} 題以內，或輔型的兩個候選相差 ${TB_NEAR.sec} 題以內，就針對這兩型加問 2–3 題（二選一）。同一型先拿到 2 題就結束，每題讓兩型的差距改變約 3.3 分。比主型時，兩題都選同一型＝以那一型為主型；2 比 1 且分數仍接近時，照樣顯示「並重」，選較多的一型排在前面。三型並重與四型均衡不加問。題目可在「題目與設定」修改或關閉。</p>
+      <p><b>5-3. 傾向強度</b>：看圓形圖上的點離圓心多遠，分成溫和、明顯、很明顯三級，只影響說明文字。</p>
       <p><b>6. 12 種風格</b>：D、Di、DC、i（I）、iS（IS）、iD（ID）、C、CS、CD、S、Si、SC。</p>
       <p><b>7. 顯示</b>：結果頁以長條圖呈現四型分數，並在圓形圖上依「各型分數相對 50 分的偏離」向量加總標出位置。結果公開設定目前為「${cfg.show_results ? "公開給填答者，並保存最近一次結果" : "不公開（僅講師後台可見）"}」。重新測驗會覆蓋原紀錄。</p></div>
       <p class="muted small">⚠️ 本測評為自編精簡版，非官方 Everything DiSC® 量表，僅供工作坊學習使用。</p></div>`;
@@ -635,8 +648,11 @@ async function vLogic(kind) {
       <p><b>1. 作答</b>：每題呈現一個生活化的觀察情境，四個選項各對應一種風格；填答者選出最符合對方的一項（可略過）。目前共 <b>${n}</b> 題。</p>
       <p><b>2. 計次</b>：<code>次數(T) = 選到風格 T 的題數</code>。</p>
       <p><b>3. 比重</b>：<code>比重(T) = round( 次數(T) ÷ 已作答題數 × 100 )</code>，以長條圖呈現四型可能比重。</p>
-      <p><b>4. 主型</b>：比重最高者；若有並列，畫面會列出並提醒再多觀察。作答題數少於 6 題時，會標註「僅供參考」。</p>
-      <p><b>5. 結果僅判斷單一主型</b>，不計算輔型，且不儲存到資料庫。</p></div></div>`;
+      <p><b>4. 兩條軸線</b>：<code>步調 = (D ＋ i − S − C) ÷ 題數</code>（正＝快、負＝慢）；<code>重點 = (i ＋ S − D − C) ÷ 題數</code>（正＝對人、負＝對事）。兩個數字合起來就是圓形圖上的一個點。</p>
+      <p><b>5. 風格</b>：看點的方向。靠近某一型的正中央＝該型；偏向隔壁＝主型＋可能的輔型；剛好在兩型交界＝列出兩型，請學員再觀察。</p>
+      <p><b>6. 把握程度</b>：看點離圓心多遠（0–1）。${OTHERS_CLEAR_R} 以上且至少 6 題＝高；${OTHERS_MIN_R} 以上＝中；低於 ${OTHERS_MIN_R}＝還需要觀察，不列出單一風格。只答 1–3 題時，一律是「還需要觀察」。</p>
+      <p><b>7. 互相矛盾</b>：D 和 S、i 和 C 在對角，方向相反會抵銷。如果點靠近圓心，而且對角兩型各占三成以上，就提醒學員「線索互相矛盾」，並列出下次可以觀察什麼。</p>
+      <p><b>8.</b> 作答題數少於 6 題時，會標註「僅供參考」。結果不儲存到資料庫。</p></div></div>`;
   }
 }
 
@@ -743,18 +759,31 @@ async function vCombos() {
   <div class="card" id="cbEd" style="margin-top:16px"><h2>我：<span class="pill t-${styleParts(comboSel.my).p}">${esc(styleLabel(comboSel.my))}</span> → 對方：<span class="pill t-${styleParts(comboSel.other).p}">${esc(styleLabel(comboSel.other))}</span>
       <span class="pill" style="background:var(--muted)">${esc(DIRECTIONS.find(d => d.id === comboDir).label)}</span>
       ${ed ? `<span class="pill" style="background:var(--brand)">已自訂</span>` : `<span class="small muted">（預設）</span>`}</h2>
-    <label class="f">一句話重點</label><textarea data-f="summary" style="min-height:60px">${esc(c.summary)}</textarea>
+    <p class="small muted" style="margin:4px 0 0">每一欄都可以改；清空就不顯示。只會記住你改過的欄位，其他欄位繼續使用系統預設。</p>
+    <label class="f">一句話重點（標題）</label><input type="text" data-f="summary" value="${esc(c.summary)}">
+    <label class="f">關鍵一招</label><textarea data-f="move" style="min-height:60px">${esc(c.move)}</textarea>
+    <div class="grid c2"><div><label class="f">你們之間會發生什麼（可分段）</label><textarea data-f="insight" style="min-height:130px">${esc(c.insight)}</textarea></div>
+      <div><label class="f">對方是 ${esc(styleLabel(comboSel.other))}：和純型差在哪</label><textarea data-f="nuance" style="min-height:130px">${esc(c.nuance)}</textarea></div>
+      <div><label class="f">換句話說：你直覺會說</label><textarea data-f="sayRaw" style="min-height:80px">${esc(c.sayRaw)}</textarea></div>
+      <div><label class="f">換句話說：換成這樣說</label><textarea data-f="sayGood" style="min-height:80px">${esc(c.sayGood)}</textarea></div></div>
+    <p class="small muted" style="margin:6px 0 0">「換句話說」的情境固定為：${esc(SAY_SCENE[comboDir])}。</p>
     <div class="grid c2"><div><label class="f">配合對方：這樣說、這樣做（每行一條）</label><textarea data-f="adapt">${esc(c.adapt.join("\n"))}</textarea></div>
       <div><label class="f">避免踩雷</label><textarea data-f="avoid">${esc(c.avoid.join("\n"))}</textarea></div>
       <div><label class="f">善用你的優勢</label><textarea data-f="leverage">${esc(c.leverage.join("\n"))}</textarea></div>
       <div><label class="f">雙方都能接受的共識</label><textarea data-f="ground">${esc(c.ground.join("\n"))}</textarea></div></div>
     <label class="f">需要對方買單時</label><textarea data-f="ask">${esc(c.ask.join("\n"))}</textarea>
-    <div class="row" style="margin-top:12px"><button id="cbSave">💾 儲存此組合</button><button class="ghost" id="cbReset" ${ed ? "" : "disabled"}>還原預設</button></div></div>`;
+    <div class="row" style="margin-top:12px"><button id="cbSave">💾 儲存此組合</button>
+      <button class="ghost" id="cbReset" ${ed ? "" : "disabled"}>還原預設</button></div></div>`;
   $$("[data-dirtab]").forEach(b => b.onclick = () => { comboDir = b.dataset.dirtab; vCombos(); });
   $$(".matrix button").forEach(b => b.onclick = () => { comboSel = { my: b.dataset.m, other: b.dataset.o }; vCombos(); setTimeout(() => $("#cbEd").scrollIntoView({ behavior: "smooth" }), 50); });
   $("#cbSave").onclick = e => busy(e.target, async () => {
-    const g = f => $(`#cbEd [data-f="${f}"]`).value;
-    await A("admin_upsert_adapt", { p_key: key, p_data: { summary: g("summary").trim(), adapt: lines(g("adapt")), avoid: lines(g("avoid")), leverage: lines(g("leverage")), ground: lines(g("ground")), ask: lines(g("ask")) } });
+    const g = f => $(`#cbEd [data-f="${f}"]`).value, def = defaultCombo(comboSel.my, comboSel.other, comboDir), data = {};
+    // 只存和預設不同的欄位；全部和預設一樣就等於還原
+    ["summary", "move", "insight", "nuance", "sayRaw", "sayGood"].forEach(f => { const v = g(f).trim(); if (v !== def[f].trim()) data[f] = v; });
+    ["adapt", "avoid", "leverage", "ground", "ask"].forEach(f => { const v = lines(g(f)); if (v.join("\n") !== def[f].join("\n")) data[f] = v; });
+    if (Object.keys(data).length) await A("admin_upsert_adapt", { p_key: key, p_data: data });
+    else if (ed) await A("admin_delete_adapt", { p_key: key });
+    else return toast("內容和預設相同，不需要儲存");
     toast("已儲存"); vCombos();
   });
   $("#cbReset").onclick = e => { if (confirm("還原此組合為預設內容？")) busy(e.target, async () => { await A("admin_delete_adapt", { p_key: key }); toast("已還原"); vCombos(); }); };

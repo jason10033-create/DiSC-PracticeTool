@@ -126,7 +126,7 @@ async function toolsArticle(id) {
   const prev = ordered[i - 1], next = ordered[i + 1];
   const cat = artGroups().find(g => g.items.some(x => x.id === id));
   app.innerHTML = `<div class="narrow" style="margin:auto">${back("← 所有教材", "#/tools")}
-    <div class="card">${cat && cat.name ? `<span class="pill t-${cat.color}">${esc(cat.name)}</span>` : ""}<h1 style="margin-top:8px">${esc(a.title)}</h1><p class="muted">${esc(a.summary)}</p>${(a.blocks || []).map(renderBlock).join("")}</div>
+    <div class="card">${cat && cat.name ? `<span class="pill t-${cat.color}">${esc(cat.name)}</span>` : ""}<h1 style="margin-top:8px">${esc(a.title)}</h1><p class="muted">${esc(a.summary)}</p>${renderBlocks(a.blocks)}</div>
     <div class="row between" style="margin-top:16px">
       ${prev ? `<a class="btn ghost" href="#/tools/${prev.id}">← ${esc(prev.title)}</a>` : "<span></span>"}
       ${next ? `<a class="btn" href="#/tools/${next.id}">${esc(next.title)} →</a>` : ""}</div></div>`;
@@ -237,13 +237,21 @@ function selfQuestion(fresh) {
   $("#exit").onclick = e => { if (!confirm("離開後，目前的作答不會保留，確定要離開嗎？")) e.preventDefault(); };
   $$(".mark").forEach(b => b.onclick = () => { const k = b.dataset.k, i = +b.dataset.i; a[k] = a[k] === i ? null : i; selfQuestion(); });
   $("#prev").onclick = () => { r.cur--; selfQuestion(true); };
-  $("#next").onclick = () => { if (r.cur < n - 1) { r.cur++; selfQuestion(true); } else selfSubmit(); };
+  $("#next").onclick = () => { if (r.cur < n - 1) { r.cur++; selfQuestion(true); } else selfFinish(); };
+}
+/* 做完全部題目：前兩名（或輔型的兩個候選）很接近時加問 2–3 題（assess-extra.js），否則直接計分 */
+function selfFinish() {
+  const r = selfRun, n = r.qs.length, X = getSelfExtra(SITE), { raw, scores } = scoreAnswers(r.qs, r.ans); r.tb = null;
+  const pair = X.tbOn ? tiebreakPair(raw, scores, cfg.secondary_gap) : null;
+  if (!pair) return selfSubmit();
+  tiebreakRun(pair, X, n, (p, wins, answers) => { r.tb = { answers, scores: tiebreakScores(raw, n, p, wins) }; selfSubmit(); }, () => selfQuestion(true));
 }
 async function selfSubmit() {
   const r = selfRun;
-  const { scores } = scoreAnswers(r.qs, r.ans);
+  const scores = r.tb ? r.tb.scores : scoreAnswers(r.qs, r.ans).scores;
   const j = judgeStyle(scores, cfg.secondary_gap);
   const answers = {}; r.qs.forEach(q => { const a = r.ans[q.id]; answers[q.id] = [q.options[a.most].type, q.options[a.least].type]; });
+  if (r.tb) Object.assign(answers, r.tb.answers);
   setImm(true);
   const lines = ["正在整理你的作答…", "計算四種風格的分數…", "繪製專屬於你的 DiSC 圖…"];
   app.innerHTML = `<div class="imm-ready">${orbHtml("orb-big assemble")}<p class="imm-line show" id="calcLine">${lines[0]}</p></div>`;
@@ -345,7 +353,7 @@ async function selfResult(r, saved, demo, reveal) {
   if (!demo) store.sset("my_style", r.style);
   const sr = getSelfResult(SITE), hl = (sr.highlight || "").trim(); // 後台「看懂自己 → 題目與設定」可調整
   // 結果頁內容（含後台「結果類型內容」的文字覆寫）由 selfResultHtml 產生（common.js）
-  const { html, card } = selfResultHtml(r, adaptMap, SITE["self_results"]);
+  const { html, card } = selfResultHtml(r, adaptMap, SITE["self_results"], SITE["self_extra"]);
   card.name = r.user_name;
   app.innerHTML = `<div class="narrow" style="margin:auto">${back()}<div class="card${reveal ? " reveal" : ""}">
     <p class="muted">${esc(r.user_name)} 的 DiSC 風格</p>
@@ -399,7 +407,7 @@ function othersResult() {
   const r = othersRun, cnt = { D: 0, I: 0, S: 0, C: 0 }; let n = 0;
   r.qs.forEach(q => { const a = r.ans[q.id]; if (a !== undefined && a !== null) { cnt[q.options[a].type]++; n++; } });
   if (!n) { toast("至少要回答一題喔"); return othersQ(); }
-  // 比重與最高者相差 ≤ OTHERS_CLOSE_GAP（百分點）的類型都列為「可能」；文字內容（含後台可編輯的覆寫）由 othersResultHtml 產生（common.js）
+  // 兩條軸線計分、把握程度與矛盾提醒都由 othersResultHtml 產生（common.js）；文字可在後台覆寫
   const { html } = othersResultHtml(cnt, SITE["others_results"], getIntro(SITE, "others").resultNote);
   app.innerHTML = `<div class="narrow" style="margin:auto">${back()}<div class="card">
     ${html}
@@ -450,6 +458,24 @@ function chips(who) {
     <div class="row" style="gap:8px"><button class="chip none ${!sel.s ? "on" : ""}" data-w="${who}" data-s="">無</button>
       ${ADJ[sel.p].map(t => `<button class="chip t-${t} ${sel.s === t ? "on" : ""}" data-w="${who}" data-s="${t}">${TLABEL[t]}</button>`).join("")}</div>`;
 }
+/* 應對神器：圓盤位置圖與「最不同／最像」的面向（資料在 js/adapt-data.js）*/
+function styleMapSvg(my, ot) {
+  const P = (d, r) => { const a = (d - 90) * Math.PI / 180; return [110 + r * Math.cos(a), 110 + r * Math.sin(a)]; };
+  const deg = compareStyles(my, ot).deg, a1 = STYLE_ANGLE[my], a2 = STYLE_ANGLE[ot], same = my === ot;
+  const p1 = P(a1, same ? 74 : 68), p2 = P(a2, same ? 38 : 68);
+  const word = deg === 0 ? "同一種風格：優勢加倍，盲點也加倍" : deg <= 30 ? "就在隔壁：很容易懂彼此" : deg <= 60 ? "相通的地方比不同多" : deg <= 90 ? "一半相像、一半不同" : deg <= 120 ? "差異明顯，需要刻意調整" : deg <= 150 ? "差異很大，最需要翻譯彼此的語言" : "正對面：差異最大，也最能互補";
+  const sec = [["D", 270], ["I", 0], ["S", 90], ["C", 180]].map(([t, s]) => { const [x1, y1] = P(s, 96), [x2, y2] = P(s + 90, 96), l = [t === "D" || t === "C" ? 20 : 200, t === "D" || t === "I" ? 28 : 200]; return `<path d="M110 110L${x1} ${y1}A96 96 0 0 1 ${x2} ${y2}Z" fill="var(--${t})" opacity=".3"/><text x="${l[0]}" y="${l[1] + 5}" class="ad-ml" fill="var(--${t})">${TLABEL[t]}</text>`; }).join("");
+  const dot = (p, t, w) => `<circle cx="${p[0]}" cy="${p[1]}" r="17" fill="var(--${t})" stroke="var(--surface)" stroke-width="3"/><text x="${p[0]}" y="${p[1] + 4.5}" class="ad-md">${w}</text>`;
+  return `<figure class="ad-map"><svg viewBox="0 0 220 220" role="img" aria-label="你是 ${styleLabel(my)}，對方是 ${styleLabel(ot)}，在圓盤上相差 ${deg} 度">${sec}<circle cx="110" cy="110" r="96" fill="none" stroke="var(--line)" stroke-width="2"/><path d="M14 110H206M110 14V206" stroke="var(--surface)" stroke-width="3"/><path d="M${p1}L${p2}" stroke="var(--text)" stroke-width="2.5" stroke-dasharray="5 6"/>${dot(p1, styleParts(my).p, "你")}${dot(p2, styleParts(ot).p, "他")}</svg><figcaption>${word}</figcaption></figure>`;
+}
+function compareHtml(my, ot) {
+  const { diffs, sames } = compareStyles(my, ot), pct = v => Math.round(50 + v * 44);
+  const bar = (r, txt, kind) => { const m = pct(r.my), o = pct(r.other), near = Math.abs(m - o) < 9;
+    return `<div class="ad-bar ${kind}"><div class="ad-bh"><b>${r.name}</b><span class="ad-tag">${kind === "same" ? "相像" : r.gap >= .7 ? "不同" : "小差別"}</span></div>
+      <div class="ad-tr"><span>${r.lo}</span><div class="ad-line"><i style="left:${Math.min(m, o)}%;width:${Math.abs(m - o)}%"></i><em class="t-${styleParts(my).p}" style="left:${near ? Math.min(m, 88) - 3 : m}%">你</em><em class="t-${styleParts(ot).p}" style="left:${near ? Math.min(m, 88) + 6 : o}%">他</em></div><span>${r.hi}</span></div><p>${txt}</p></div>`; };
+  const d = diffs, s = sames.slice(0, 3 - d.length);
+  return d.length || s.length ? `<div class="ad-bars">${d.map(r => bar(r, r.diff, "diff")).join("")}${s.map(r => bar(r, r.same, "same")).join("")}</div>` : "";
+}
 function renderTool() {
   const myLive = pickStyle(adaptSel.me), otLive = pickStyle(adaptSel.other);
   const list = a => `<ul>${(a || []).map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
@@ -463,21 +489,28 @@ function renderTool() {
     // 雙方吉祥物面對面：我（左，朝右）與對方（右，朝左）；有輔型時，輔型小隻站在外側
     const sideOf = (st, who, mine) => { const sp = styleParts(st); return `<div class="side">${mkStage(sp.s ? [sp.p, sp.s] : [sp.p], { rev: mine, flip: !mine })}<span class="pill t-${sp.p}">${who} ${styleLabel(st)}</span></div>`; };
     const duo = MASCOT_ON ? `<div class="mk-duo">${sideOf(my, "你", true)}<div class="mid" aria-hidden="true">⇄</div>${sideOf(ot, "對方", false)}</div>` : "";
-    resultHtml = `<div class="card" style="margin-top:16px">${duo}
-      <div class="row" style="gap:10px"><span class="pill t-${styleParts(my).p}">你 ${styleLabel(my)}</span><span>→</span><span class="pill t-${styleParts(ot).p}">對方 ${styleLabel(ot)}</span>${dir !== "peer" ? `<span class="pill" style="background:var(--brand)">${esc(dirInfo.label)}</span>` : ""}</div>
-      <h2 style="margin-top:12px">💬 一句話重點</h2><p style="font-size:17px">${esc(c.summary)}</p>
-      <div class="grid c2"><div><div class="box t-${styleParts(ot).p}"><h3>🎯 配合對方：這樣說、這樣做</h3>${list(c.adapt)}</div>
-        <div class="box"><h3>⚠️ 避免踩雷</h3>${list(c.avoid)}</div></div>
-      <div><div class="box t-${styleParts(my).p}"><h3>💪 善用你的優勢</h3>${list(c.leverage)}</div>
-        <div class="box"><h3>🤝 找到雙方都能接受的共識</h3>${list(c.ground)}</div></div></div>
-      <div class="box" style="margin-top:12px;--cs:var(--I-soft);--c:var(--I)"><h3>🚀 需要對方買單時（如對方較有話語權）</h3>${list(c.ask)}</div></div>`;
+    const box = (title, items, cls = "", style = "") => (items || []).some(x => (x || "").trim()) ? `<div class="box ${cls}"${style ? ` style="${style}"` : ""}><h3>${title}</h3>${list(items.filter(x => x.trim()))}</div>` : "";
+    const op = styleParts(ot).p, mp = styleParts(my).p, has = x => (x || "").trim();
+    resultHtml = `<div class="card ad-res" style="margin-top:16px">${duo}
+      <div class="row" style="gap:10px"><span class="pill t-${mp}">你 ${styleLabel(my)}</span><span>→</span><span class="pill t-${op}">對方 ${styleLabel(ot)}</span>${dir !== "peer" ? `<span class="pill" style="background:var(--brand)">${esc(dirInfo.label)}</span>` : ""}</div>
+      <h2 class="ad-sum">${esc(c.summary)}</h2>
+      ${has(c.move) ? `<div class="ad-move"><b>關鍵一招</b><p>${esc(c.move)}</p></div>` : ""}
+      <h2>🔍 你們之間會發生什麼</h2>
+      <div class="ad-why"><div class="ad-txt">${md(c.insight)}${has(c.nuance) ? `<div class="ad-nu t-${op}"><b>對方是 ${styleLabel(ot)}</b>${esc(c.nuance)}</div>` : ""}</div>${styleMapSvg(my, ot)}</div>
+      ${compareHtml(my, ot)}
+      ${has(c.sayGood) ? `<h2>🗣️ 換句話說</h2><p class="muted" style="margin:0 0 10px">情境：${esc(SAY_SCENE[dir])}。</p>
+      <div class="ad-say ${my === ot || !has(c.sayRaw) ? "one" : ""}">${my === ot || !has(c.sayRaw) ? "" : `<div class="ad-bub raw"><b>你直覺會說</b><p>「${esc(c.sayRaw)}」</p></div><span class="ad-arr" aria-hidden="true">→</span>`}<div class="ad-bub good t-${op}"><b>${my === ot ? "你們說話習慣很像，這樣說就很順" : `對 ${styleLabel(ot)} 換成這樣說`}</b><p>「${esc(c.sayGood)}」</p></div></div>` : ""}
+      <h2>🧭 應對之道</h2>
+      <div class="grid c2"><div>${box("🎯 配合對方：這樣說、這樣做", c.adapt, "t-" + op)}${box("⚠️ 避免踩雷", c.avoid)}</div>
+      <div>${box("💪 善用你的優勢", c.leverage, "t-" + mp)}${box("🤝 找到雙方都能接受的共識", c.ground)}${box("🚀 需要對方買單時", c.ask, "", "--cs:var(--I-soft);--c:var(--I)")}</div></div></div>`;
+
   }
   $("#adaptBody").innerHTML = `<div class="card"><p class="muted" style="margin:0 0 10px">你和對方的關係：</p>
     <div class="row" style="gap:8px">${DIRECTIONS.map(d => `<button class="chip ${toolDirection === d.id ? "on" : ""}" data-dir="${d.id}">${d.label}</button>`).join("")}</div>
     <p class="muted small" style="margin:8px 0 0">${esc(DIRECTIONS.find(d => d.id === toolDirection).hint)}</p></div>
     <div class="grid c2" style="margin-top:16px">
-    <div class="card">${selHead(`我的風格：<span style="color:var(--D)">${styleLabel(myLive)}</span>`, adaptSel.me.p, false)}${chips("me")}</div>
-    <div class="card">${selHead(`對方的風格：<span style="color:var(--C)">${styleLabel(otLive)}</span>`, adaptSel.other.p, true)}${chips("other")}</div></div>
+    <div class="card">${selHead(`我的風格：<span class="t-${adaptSel.me.p}" style="color:var(--c)">${styleLabel(myLive)}</span>`, adaptSel.me.p, false)}${chips("me")}</div>
+    <div class="card">${selHead(`對方的風格：<span class="t-${adaptSel.other.p}" style="color:var(--c)">${styleLabel(otLive)}</span>`, adaptSel.other.p, true)}${chips("other")}</div></div>
     <div class="row" style="justify-content:center;margin-top:16px"><button id="queryBtn">🔍 查詢應對之道</button></div>
     ${resultHtml}`;
   $$("[data-dir]").forEach(b => b.onclick = () => { toolDirection = b.dataset.dir; toolQuery = null; renderTool(); });

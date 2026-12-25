@@ -1,0 +1,24 @@
+/* 風格應對神器：查詢結果（js/app.js 的 renderTool） */
+.ad-res > h2 { margin-top:26px; }
+.ad-res .ad-sum { margin-top:14px; font-size:25px; line-height:1.4; }
+.ad-move { display:flex; gap:14px; align-items:center; background:var(--brand); color:var(--brand-ink); border-radius:14px; padding:14px 18px; margin-top:12px; }
+.ad-move b { flex:none; font-size:14px; border:2px solid currentColor; border-radius:99px; padding:2px 12px; } .ad-move p { margin:0; font-weight:700; font-size:17px; line-height:1.6; }
+.ad-why { display:grid; grid-template-columns:1fr 230px; gap:22px; align-items:center; }
+.ad-txt p { font-size:16.5px; line-height:1.8; margin:0 0 10px; }
+.ad-nu { border-left:5px solid var(--c); background:var(--cs); border-radius:0 12px 12px 0; padding:10px 14px; line-height:1.65; } .ad-nu b { display:block; }
+.ad-map { margin:0; text-align:center; } .ad-map svg { width:100%; max-width:220px; } .ad-map figcaption { font-size:14px; font-weight:700; margin-top:2px; text-align:center; }
+.ad-ml { font-size:17px; font-weight:900; text-anchor:middle; } .ad-md { font-size:13.5px; font-weight:800; fill:#fff; text-anchor:middle; }
+.ad-bars { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:12px; margin-top:16px; }
+.ad-bar { border:1px solid var(--line); border-radius:14px; padding:12px 14px; background:var(--surface2); } .ad-bar p { margin:8px 0 0; font-size:14.5px; line-height:1.6; }
+.ad-bh { display:flex; justify-content:space-between; align-items:center; } .ad-tag { font-size:12.5px; font-weight:700; border-radius:99px; padding:1px 9px; border:1.5px solid var(--muted); color:var(--muted); }
+.ad-bar.diff .ad-tag { border-color:var(--brand); color:var(--brand); }
+.ad-tr { margin-top:4px; display:grid; grid-template-columns:auto auto; justify-content:space-between; font-size:12.5px; color:var(--muted); } .ad-tr span:last-child { text-align:right; }
+.ad-line { grid-column:1 / -1; grid-row:2; position:relative; height:6px; border-radius:9px; background:var(--line); margin:15px 4px 13px; }
+.ad-line i { position:absolute; top:0; height:6px; background:var(--brand); opacity:.55; }
+.ad-line em { position:absolute; top:-9px; width:24px; height:24px; margin-left:-12px; border-radius:50%; background:var(--c); color:#fff; font-size:12px; font-weight:800; font-style:normal; display:grid; place-items:center; border:2px solid var(--surface2); }
+.ad-say { display:grid; grid-template-columns:1fr auto 1.25fr; gap:12px; align-items:center; } .ad-say.one { grid-template-columns:1fr; }
+.ad-bub { border-radius:16px; padding:12px 16px 14px; } .ad-bub b { font-size:13.5px; } .ad-bub p { margin:4px 0 0; line-height:1.7; font-size:16.5px; }
+.ad-bub.raw { background:var(--surface2); border:2px dashed var(--line); color:var(--muted); border-bottom-left-radius:4px; } .ad-bub.good { background:var(--cs); border:2px solid var(--c); border-bottom-right-radius:4px; }
+.ad-arr { font-size:26px; font-weight:900; color:var(--brand); }
+
+@media (max-width:640px) { .ad-why { grid-template-columns:1fr; } .ad-say { grid-template-columns:1fr; } .ad-arr { transform:rotate(90deg); justify-self:center; line-height:1; } .ad-res .ad-sum { font-size:21px; } .ad-move { flex-direction:column; align-items:flex-start; gap:8px; } }

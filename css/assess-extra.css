@@ -1,0 +1,27 @@
+/* 看懂自己：加問、傾向強度；識別他人：兩條軸線、把握程度 */
+.tbq-note { margin:0 0 14px; padding:10px 14px; border-radius:12px; background:var(--brand-soft, rgba(91,75,219,.12)); font-weight:700; font-size:.95rem; }
+.tbq-opts { display:grid; gap:12px; margin:18px 0 6px; }
+.tbq-opt { width:100%; text-align:left; padding:18px 20px; border-radius:16px; border:2px solid var(--line); background:var(--surface); color:var(--text); font-size:1.08rem; font-weight:700; line-height:1.5; white-space:normal; }
+.tbq-opt:hover:not(:disabled), .tbq-opt:focus-visible { border-color:var(--brand); }
+.tbq-opt.on { border-color:var(--brand); background:var(--brand); color:#fff; opacity:1; }
+:root[data-theme="dark"] .tbq-opt.on { color:#14121f; }
+.st-box { max-width:340px; margin:14px auto 0; padding:12px 16px; border-radius:14px; border:1px solid var(--line); }
+.st-h { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.st-m { display:flex; gap:4px; } .st-m i { width:24px; height:8px; border-radius:99px; background:var(--line); } .st-m i.on { background:var(--brand); }
+.st-box p { margin:6px 0 0; font-size:.92rem; color:var(--muted); line-height:1.6; }
+.ox-conf { display:inline-flex; align-items:center; gap:8px; margin-top:8px; padding:4px 12px; border-radius:99px; border:1.5px solid var(--line); font-size:.88rem; font-weight:700; }
+.ox-conf .st-m i { width:14px; height:7px; }
+.ox-grid { display:grid; grid-template-columns:minmax(0,220px) minmax(0,1fr); gap:26px; align-items:center; margin-top:18px; }
+.ox-grid svg { width:100%; max-width:220px; display:block; margin:auto; }
+.ox-ax + .ox-ax { margin-top:20px; }
+.ox-ax h4 { margin:0 0 6px; font-size:1rem; }
+.ox-ends { display:flex; justify-content:space-between; gap:12px; font-size:.88rem; color:var(--muted); }
+.ox-line { position:relative; height:10px; border-radius:99px; background:var(--line); margin:8px 9px; }
+.ox-line::before { content:""; position:absolute; left:50%; top:-3px; width:2px; height:16px; background:var(--muted); opacity:.6; }
+.ox-line i { position:absolute; top:50%; width:20px; height:20px; margin:-10px 0 0 -10px; border-radius:50%; background:var(--brand); border:3px solid var(--surface); box-shadow:0 0 0 1.5px var(--brand); }
+.ox-ax p { margin:4px 0 0; font-size:.88rem; color:var(--muted); }
+@media (max-width:620px) { .ox-grid { grid-template-columns:1fr; gap:18px; } }
+/* 後台：加問題目 */
+.sx-g { margin-top:10px; border:1px solid var(--line); border-radius:12px; padding:0 14px; }
+.sx-g summary { cursor:pointer; padding:12px 0; font-weight:700; }
+.sx-g .blockedit { margin-bottom:12px; }

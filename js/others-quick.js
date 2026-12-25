@@ -103,7 +103,7 @@ const QJ_SECTORS = [
 function othersQuickResult() {
   const Q = othersQuick, T = getQuick(SITE), t = QJ_STYLE[Q.v + ":" + Q.h];
   // 風格名稱與一句話說明和「詳細識別」結果頁相同（含後台「結果類型內容」的文字覆寫）；其他文字來自 getQuick
-  const m = applyResultOvr(othersModel([t]), (SITE["others_results"] || {})["o1:" + t], { gap: "" }), note = T.note;
+  const m = applyResultOvr(othersModel({ kind: "single", cands: [t] }), (SITE["others_results"] || {})["o1:" + t], { gap: "" }), note = T.note;
   const dial = `<svg viewBox="0 0 240 240" class="qr-svg" aria-hidden="true">${QJ_SECTORS.map(s => `<g class="qs ${s.t === t ? "on" : "off"}" style="--ox:${s.ox}px;--oy:${s.oy}px"><path d="${s.d}" fill="var(--${s.t})"/><text x="${s.x}" y="${s.y + 11}">${TLABEL[s.t]}</text></g>`).join("")}
     <circle cx="120" cy="120" r="30" class="qr-hole"/></svg>`;
   app.innerHTML = `<div class="qj qr">

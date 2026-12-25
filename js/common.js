@@ -60,7 +60,7 @@ function embedUrl(u) {
   return null;
 }
 const safeUrl = u => /^https?:\/\//i.test(u || "") ? u : "";
-function renderBlock(b) {
+function renderBlock(b, ctx) {
   const u = safeUrl(b.url);
   switch (b.type) {
     case "heading": return `<h2 class="blk">${esc(b.text)}</h2>`;
@@ -72,7 +72,7 @@ function renderBlock(b) {
       const w = Math.min(100, Math.max(10, Math.round(+b.width) || 100));
       // 上下間距交給 CSS（.blk），這裡只處理左右對齊
       const side = w >= 100 || !b.align ? "" : b.align === "center" ? "margin-left:auto;margin-right:auto;" : b.align === "right" ? "margin-left:auto;" : "margin-right:auto;";
-      return `<figure class="blk"${w < 100 ? ` style="${side}width:${w}%"` : ""}><img src="${esc(u)}" alt="${esc(b.caption || "")}" loading="lazy"${w < 100 ? ` style="width:100%"` : ""}>${b.caption ? `<figcaption>${esc(b.caption)}</figcaption>` : ""}</figure>`;
+      return `<figure class="blk${b.plate ? " plate" : ""}"${w < 100 ? ` style="${side}width:${w}%"` : ""}><img src="${esc(u)}" alt="${esc(b.caption || "")}" loading="lazy"${w < 100 ? ` style="width:100%"` : ""}>${b.caption ? `<figcaption>${esc(b.caption)}</figcaption>` : ""}</figure>`;
     }
     case "video": {
       if (!u) return "";
@@ -82,7 +82,8 @@ function renderBlock(b) {
     }
     case "pdf": return u ? `<div class="blk"><iframe class="pdf" src="${esc(u)}"></iframe><p class="small"><a href="${esc(u)}" target="_blank" rel="noopener">📄 ${esc(b.caption || "開啟 PDF")}</a></p></div>` : "";
     case "link": return u ? `<p class="blk"><a class="btn" href="${esc(u)}" target="_blank" rel="noopener">🔗 ${esc(b.text || u)}</a></p>` : "";
-    default: return "";
+    // FAQ、插圖卡片、觀念卡、目錄：定義在 js/teach-blocks.js
+    default: return typeof EXTRA_BLOCKS !== "undefined" && EXTRA_BLOCKS[b.type] ? EXTRA_BLOCKS[b.type](b, ctx && typeof ctx === "object" ? ctx : null) : "";
   }
 }
 
@@ -347,25 +348,6 @@ const PROFILE = {
     strength: "分析力與品質把關", blind: "可能過度追求完美、批判性強",
     ask: "準備好依據：「根據○○資料，我的建議是○○，風險與因應如下。」並給對方時間檢視後再回覆。" }
 };
-const SEC_OTHER = {
-  D: "對方也帶有 D 的傾向：更重效率與結果，請說話更直接，並保留決定空間。",
-  I: "對方也帶有 i 的傾向：更需要一些熱度與認可，可多一點友善的互動與肯定。",
-  S: "對方也帶有 S 的傾向：更在意和諧與節奏，決定前請給予適應與思考的空間。",
-  C: "對方也帶有 C 的傾向：更在意邏輯與正確，請備妥依據與細節。"
-};
-/* 「需要對方買單時」專用的輔型補充，刻意與 SEC_OTHER（配合對方溝通）寫不同角度，避免兩欄內容重複 */
-const SEC_OTHER_ASK = {
-  D: "對方也帶有 D 的傾向：除了說明好處，也給他一點挑戰或自主空間，讓他覺得是自己做的決定，而不是被你說服的。",
-  I: "對方也帶有 i 的傾向：除了講道理，也讓他有機會公開表態支持、被看見是促成這件事的人，他會更願意買單。",
-  S: "對方也帶有 S 的傾向：除了說明好處，也給他一點時間消化、並確認不會影響團隊和諧，他才會真心點頭而不是口頭答應。",
-  C: "對方也帶有 C 的傾向：除了說明好處，最好附上具體的依據或先例，讓他確認這個決定經得起檢驗，才會真正放心支持。"
-};
-const SEC_ME = {
-  D: "你也具備 D 的果斷，必要時可以更明確地表態、推進決定。",
-  I: "你也具備 i 的感染力，可以善用熱情與故事讓訊息更有溫度。",
-  S: "你也具備 S 的耐心，可善用傾聽與同理拉近距離。",
-  C: "你也具備 C 的嚴謹，可善用資料與邏輯增加說服力。"
-};
 const PAIR = {
   DD: ["兩位都重效率、敢表態，容易正面碰撞、爭奪主導。", "善用你的果斷，直接把目標與期限講清楚，效率會很高。", "先對齊「共同要達成的成果」，再分工各自掌控的範圍，避免爭誰說了算。"],
   DI: ["對方熱情外向，你偏重結果，可能覺得對方不夠聚焦；對方則可能覺得你太嚴肅。", "善用你的果斷幫對話收斂，同時刻意給對方一點表達與被肯定的空間。", "用「有趣又有成果」的方式推進：短時間的分享＋明確的行動事項。"],
@@ -404,7 +386,7 @@ const DIRECTIONS = [
 /* 上對下：key＝我(主管)+對方(部屬)的主型，各給 [互動張力, 善用優勢的具體做法, 怎麼讓部屬買單] */
 const PAIR_DOWN = {
   DD: ["你和部屬都要效率與主導權，管得太細他會覺得不被信任，容易正面頂撞。", "把目標與底線講清楚後就放手，給他足夠的決策空間，D型部屬要的是舞台不是監督。", "用「挑戰」說服最有效：把任務講成值得拿下的目標，而不是交辦事項，他會自動衝。"],
-  DI: ["你重結果、步調快，I型部屬重視被看見與互動，只下指令不給肯定，他會漸漸提不起勁。", "用你的決斷力定方向，同時刻意留時間讓他發表想法、公開肯定他的貢獻。", "簡短說明「為什麼這麼做、做成有什麼意義」，再給他發揮空間，比單純交辦更讓他投入。"],
+  DI: ["你重結果、步調快，i型部屬重視被看見與互動，只下指令不給肯定，他會漸漸提不起勁。", "用你的決斷力定方向，同時刻意留時間讓他發表想法、公開肯定他的貢獻。", "簡短說明「為什麼這麼做、做成有什麼意義」，再給他發揮空間，比單純交辦更讓他投入。"],
   DS: ["你步調快、要直接的回應，S型部屬需要時間消化與安全感，太急會讓他不敢說真話。", "用你的行動力給出清楚方向，同時放慢詢問的節奏，主動問「你覺得呢」。", "給明確的期限與步驟，先肯定他一向的穩定可靠，他會配合，但要感覺被尊重而非被催促。"],
   DC: ["你要速度，C型部屬要精準，一直催促決定，他可能因為怕出錯而更謹慎、顯得拖延。", "設定清楚的時限與「夠用就好」的標準，讓他在範圍內發揮專業，而非等他做到完美。", "說明「最壞的風險是什麼、可接受的誤差多少」，他確認過風險後會更快跟上你的節奏。"],
   ID: ["你喜歡先聊再做，D型部屬只想知道結果跟期限，太多鋪陳他會覺得沒效率、沒方向。", "開口先講清楚目標跟截止日，再用願景補充動機；用熱情激勵士氣，但順序要對。", "給明確的成果指標跟自主空間，少用情感訴求、多給挑戰與授權，他會自己衝出成績。"],
@@ -412,11 +394,11 @@ const PAIR_DOWN = {
   IS: ["你表達直接又有感染力，S型部屬習慣安靜觀察，容易在你開口前就選擇不說、默默照做。", "用親和力建立信任感，同時放慢節奏、主動一對一詢問他的想法，給安全的表達空間。", "私下溫和地問「你真正的想法是什麼」，並肯定他一直以來的穩定付出，他才會說真心話。"],
   IC: ["你喜歡先有願景再邊做邊調，C型部屬需要清楚規格與邏輯，太籠統的指示會讓他卡住。", "用你的創意提出方向，把細節確認與規劃交給他負責，讓他把想法落地成可執行步驟。", "提供具體依據或範例、而不只是問「你覺得呢」，他確認規格合理後會比你想像的更快做好。"],
   SD: ["你習慣穩紮穩打、照顧大家感受，D型部屬要明快的決定，太多猶豫會讓他不耐、甚至越級行動。", "善用你的耐心建立信任，同時練習更快給出明確的決定和期限，讓他感受到你也能帶節奏。", "直接告訴他「你的決定是什麼、要他做什麼」，少用委婉徵詢的語氣，他反而會更尊重你。"],
-  SI: ["你習慣安靜支持、不太張揚，I型部屬需要熱度與被看見的感覺，太少互動會讓他失去動力。", "用你的傾聽與穩定讓他安心，同時主動多給公開的肯定與一些表現舞台，滿足他被認可的需求。", "用輕鬆、帶點熱度的方式交辦，並明確說出「這件事對團隊有多重要」，他會更有衝勁。"],
+  SI: ["你習慣安靜支持、不太張揚，i型部屬需要熱度與被看見的感覺，太少互動會讓他失去動力。", "用你的傾聽與穩定讓他安心，同時主動多給公開的肯定與一些表現舞台，滿足他被認可的需求。", "用輕鬆、帶點熱度的方式交辦，並明確說出「這件事對團隊有多重要」，他會更有衝勁。"],
   SS: ["你們都溫和重和諧，相處舒服，但可能都不想當那個「逼進度」的人，事情容易一拖再拖。", "善用彼此的信任鼓勵他，同時你要主動扮演推進的角色，溫和但明確地訂出時間點與檢核方式。", "用支持的語氣加上具體期限，例如「我相信你做得到，我們約定這週五前完成」。"],
   SC: ["你習慣用感受和關係帶人，C型部屬需要清楚標準和邏輯依據，太模糊的指示會讓他反覆確認、沒安全感。", "用你的體貼建立信任，同時把要求和標準講得更具體有條理，讓他知道「怎樣算做對」。", "先肯定他的專業，再用數據或明確標準說明你的期待，他確認方向正確後會比誰都可靠。"],
   CD: ["你重視正確與流程，D型部屬要速度與結果，等你確認完所有細節，他可能已經想自己先衝了。", "善用你的分析力先把風險與底線講清楚，然後放手讓他用自己的方式快速執行，別事事要求先匯報。", "直接告訴他「目標跟不能碰的紅線是什麼」，剩下交給他決定怎麼做，他要的是信任不是流程。"],
-  CI: ["你重視精準與邏輯，I型部屬重視感覺與被肯定，你覺得理所當然的「就事論事」，對他可能像在挑剔。", "善用你的嚴謹把關品質，同時記得先肯定他的努力和創意，再提出需要修正的地方，順序很重要。", "用具體標準說明「哪裡需要調整、為什麼」，但開場先給一點溫度和肯定，他才聽得進去。"],
+  CI: ["你重視精準與邏輯，i型部屬重視感覺與被肯定，你覺得理所當然的「就事論事」，對他可能像在挑剔。", "善用你的嚴謹把關品質，同時記得先肯定他的努力和創意，再提出需要修正的地方，順序很重要。", "用具體標準說明「哪裡需要調整、為什麼」，但開場先給一點溫度和肯定，他才聽得進去。"],
   CS: ["你習慣用標準和邏輯溝通，S型部屬習慣配合、不太主動反映困難，你以為沒問題，他可能在默默硬撐。", "善用你的專業把方向定清楚，同時主動關心他的狀況，明確地問「這樣的量你吃得消嗎」。", "把要求拆成清楚步驟、給足夠時間，並肯定他一直以來的穩定，他會比你想像中更願意扛起責任。"],
   CC: ["你們都重視精準與邏輯，討論會很扎實，但也容易陷入反覆確認、彼此挑剔細節，遲遲無法定案。", "善用共同的專業互相把關品質，同時你要主動設定「討論到此為止、該決定了」的時間點。", "明確訂出品質標準與決策期限，並肯定他的嚴謹，他在清楚的規則下會比誰都讓人放心。"]
 };
@@ -426,10 +408,10 @@ const PAIR_UP = {
   ID: ["你習慣先聊再切入重點，D型主管只想先知道結果，開場拖太久會讓他失去耐性、覺得你沒重點。", "用親和力建立關係，但報告時先講結論和數字，再補充你的想法和熱情，順序對了才有效。", "開口先說「這樣做能達成什麼目標、要花多少時間」，再補充細節，而不是先閒聊。"],
   SD: ["D型主管步調快、說話直接，你習慣多想一下再回應，不主動跟上節奏容易顯得被動。", "善用你的穩定和可靠贏得信任，同時練習更快、更明確地表達立場，不要只是默默配合。", "需要時間就直接說「我需要到幾號才能給答覆」，他尊重清楚的界線多過模糊的配合。"],
   CD: ["你重視把事情做對、做完整，D型主管重視速度，每次都想確認到完美才回報，他會覺得你在拖。", "善用你的嚴謹把關風險，但先給「重點結論＋關鍵風險」的精簡版，細節備查就好。", "說明「這個決定要花多少時間、風險是什麼」，給他一個可以馬上拍板的簡化版本。"],
-  DI: ["你習慣直接講重點，I型主管重視互動和被肯定，每次只回報結果、不給任何回應，他會覺得難溝通。", "善用你的效率把事情做好，同時花一點時間回應他的熱情、給一點肯定和互動，關係會順很多。", "講結果之前先肯定他的想法或這件事的意義，他會更願意支持你接下來要的資源或決定。"],
+  DI: ["你習慣直接講重點，i型主管重視互動和被肯定，每次只回報結果、不給任何回應，他會覺得難溝通。", "善用你的效率把事情做好，同時花一點時間回應他的熱情、給一點肯定和互動，關係會順很多。", "講結果之前先肯定他的想法或這件事的意義，他會更願意支持你接下來要的資源或決定。"],
   II: ["你和主管都健談、容易聊開，關係通常很好，但也容易只有共識沒有具體下一步，事情不了了之。", "善用默契和熱情爭取資源與支持，同時主動把「結論跟行動項目」講清楚，不要全靠他記得。", "用熱情加上具體提案說服他，例如「這樣做大家都會很有感，而且下週就能看到成果」。"],
-  SI: ["I型主管喜歡互動和熱度，你習慣安靜做好份內的事，都不主動表達容易被忽略或誤會沒想法。", "善用你的穩定讓他放心交辦任務，同時練習主動分享你的進度和想法，不要等他來問。", "用稍微外顯一點的方式讓他知道你的努力和成果，沉默容易被誤解成沒在做事。"],
-  CI: ["I型主管重視感覺和氛圍，你重視精準和邏輯，直接指出問題或風險，容易讓他覺得你在潑冷水。", "善用你的嚴謹把關細節，表達疑慮前先肯定他的想法和方向，再提出具體的修正建議。", "用「這樣做會更好」取代「這樣不對」，他需要先感覺被支持，才聽得進去你的專業意見。"],
+  SI: ["i型主管喜歡互動和熱度，你習慣安靜做好份內的事，都不主動表達容易被忽略或誤會沒想法。", "善用你的穩定讓他放心交辦任務，同時練習主動分享你的進度和想法，不要等他來問。", "用稍微外顯一點的方式讓他知道你的努力和成果，沉默容易被誤解成沒在做事。"],
+  CI: ["i型主管重視感覺和氛圍，你重視精準和邏輯，直接指出問題或風險，容易讓他覺得你在潑冷水。", "善用你的嚴謹把關細節，表達疑慮前先肯定他的想法和方向，再提出具體的修正建議。", "用「這樣做會更好」取代「這樣不對」，他需要先感覺被支持，才聽得進去你的專業意見。"],
   DS: ["你習慣直接要答案、要行動，S型主管需要時間考慮、重視大家的感受，太強勢會讓他感到壓力。", "善用你的行動力提出清楚的建議和時間表，同時放慢語氣、給他消化和討論的空間。", "先說明「這樣做對大家都好」，再提出你的建議，他在感覺安全、沒被逼迫時會更願意支持你。"],
   IS: ["你熱情外向、話多，S型主管習慣安靜傾聽、不太主動打斷，你可能不知不覺就主導了對話。", "善用你的感染力帶動氣氛，同時記得放慢節奏、主動留空檔讓他回應，確認他真正的想法。", "講完想法後具體地問「你覺得呢」並安靜等他回答，他需要空間才會說出真正的意見。"],
   SS: ["你和主管都溫和、重視和諧，相處舒服，但也容易都不想當提出問題的人，小狀況容易被放著。", "善用彼此的信任，覺得不對勁時溫和但明確地主動提出來，不用等他先開口。", "用「我有一個想法，想跟你確認一下」這種溫和但明確的開場，他會認真回應。"],
@@ -528,33 +510,31 @@ const ADAPT_UP = {
   S: "重大的變動或壞消息提早一點讓他知道，給他一些消化和準備的時間。",
   C: "報告附上依據和數據，讓他知道你的判斷是有邏輯根據的，而不只是直覺。"
 };
-/* 12×12×3 組合建議（後台 key: combo:我的風格>對方風格，上對下/下對上加 :down / :up 後綴） */
+/* 12×12×3 組合建議（後台 key: combo:我的風格>對方風格，上對下/下對上加 :down / :up 後綴）。
+   12 種風格各自的內容與 144 組專屬分析在 js/adapt-data.js；這裡再加上依關係方向（主型對主型）的提醒 */
 function defaultCombo(my, other, direction = "peer") {
-  const a = styleParts(my), b = styleParts(other), A = PROFILE[a.p], B = PROFILE[b.p];
-  const dirTable = direction === "down" ? PAIR_DOWN : direction === "up" ? PAIR_UP : null;
-  const groundTable = direction === "down" ? GROUND_DOWN : direction === "up" ? GROUND_UP : null;
-  const avoidTable = direction === "down" ? AVOID_DOWN : direction === "up" ? AVOID_UP : null;
-  const [dyn, lev, groundPeer] = PAIR[a.p + b.p];
-  const adapt = B.comm.slice(); if (b.s) adapt.push(SEC_OTHER[b.s]);
-  const avoid = (avoidTable ? avoidTable[a.p + b.p].slice() : B.avoid.slice());
-  avoid.push(`留意你自己的盲點：${A.blind}。`);
-  let summary = dyn, leverage = [lev, `你的核心優勢是「${A.strength}」，在這段關係中請有意識地發揮。`];
-  let ask = [B.ask, "同時說明這件事對對方（與雙方）的好處，讓對方是「認同」而不是「被迫配合」。"];
-  let ground = groundPeer;
-  if (dirTable) {
-    const [d2, lev2, ask2] = dirTable[a.p + b.p];
-    summary = d2; leverage = [lev2]; ask = [ask2];
-    adapt.push(direction === "down" ? ADAPT_DOWN[b.p] : ADAPT_UP[b.p]);
-  }
-  if (groundTable) ground = groundTable[a.p + b.p];
-  if (a.s) leverage.push(SEC_ME[a.s]);
-  if (b.s) ask.push(SEC_OTHER_ASK[b.s]);
-  return { summary, adapt, leverage, ground: [ground], ask, avoid };
+  const a = styleParts(my), b = styleParts(other), A = S12[my], B = S12[other], k = a.p + b.p;
+  const pick = (peer, down, up) => direction === "down" ? down : direction === "up" ? up : peer;
+  const [summary, baseWhy, baseMove] = P12[my][other].split("|");
+  const own = (((P12_DIR[direction] || {})[my] || {})[other] || "").split("|"), move = own[own.length - 1] || baseMove; // 這個關係方向專屬的寫法
+  const dirRow = pick(PAIR, PAIR_DOWN, PAIR_UP)[k], avoidRow = pick(null, AVOID_DOWN, AVOID_UP);
+  return {
+    summary, move,
+    insight: own.length > 1 ? own[0] : direction === "peer" ? baseWhy : baseWhy + "\n" + dirRow[0],
+    nuance: B.nuance,
+    sayRaw: SAY_RAW[my][direction], sayGood: SAY_GOOD[other][direction],
+    adapt: [...B.adapt, ...(direction === "peer" ? [] : [pick(null, ADAPT_DOWN, ADAPT_UP)[b.p]])],
+    avoid: [...B.avoid, ...(avoidRow ? avoidRow[k].slice(0, 2) : []), `留意你自己的盲點：${A.blind}`],
+    leverage: [A.strength, dirRow[1]],
+    ground: [direction === "peer" ? PAIR[k][2] : pick(null, GROUND_DOWN, GROUND_UP)[k]],
+    ask: direction === "peer" ? [B.ask.peer] : [B.ask[direction], dirRow[2]]
+  };
 }
 const isEdited = (map, key) => !!map[key];
 const getType = (map, t) => map["type:" + t] || defaultType(t);
 const comboKey = (my, other, direction = "peer") => `combo:${my}>${other}${direction === "peer" ? "" : ":" + direction}`;
-const getCombo = (map, my, other, direction = "peer") => map[comboKey(my, other, direction)] || defaultCombo(my, other, direction);
+/* 後台改過的欄位優先，其餘沿用預設（舊版存的組合沒有新欄位，也能正常顯示） */
+const getCombo = (map, my, other, direction = "peer") => ({ ...defaultCombo(my, other, direction), ...(map[comboKey(my, other, direction)] || {}) });
 
 /* ============ DiSC 圓形圖（點位置表示強弱與傾向）============ */
 function discPoint(scores, R = 100, cx0 = 110, cy0 = 110) {
@@ -707,7 +687,7 @@ const DEFAULT_INTRO = {
     title: "🪞 看懂自己",
     subtitle: "15 題精簡版 DiSC 行為風格自我測評，發現「原來我在別人眼中是這樣！」",
     noticeTitle: "施測前請留意",
-    notices: ["請依照你**平時最自然一致**的行為反應作答。", "請**不要考慮**社會期待、工作及家庭壓力，或是理想狀態下的要求。", "請盡量在 **5 分鐘內**完成。"],
+    notices: ["請想著**「工作中的自己」**作答：平常開會、合作、趕進度時，你最自然的反應。", "請選**「實際的你」**，不是你希望成為的樣子，也不是別人期待的樣子。", "請盡量在 **5 分鐘內**完成。"],
     howTitle: "作答方式",
     howText: "每題有四個描述，請選出「最像我」與「最不像我」各一個。",
     exampleTitle: "填答範例",
@@ -814,7 +794,6 @@ const mkSay = (t, cls = "") => MASCOT_ON ? `<div class="mk-say t-${t} ${cls}">${
    每一種結果類型都有「預設內容」（程式內建），後台可逐欄覆寫（site_content：self_results／others_results）。
    覆寫只存「改過的欄位」，沒改的欄位仍用預設內容，所以之後調整「四型基本應對」等資料，沒改過的欄位會跟著更新。
    文字可用代號：{gap}＝分數（比重）差距（例如「相差 3 分」「分數相同」）、{spread}＝四型分數最高與最低的差距。*/
-const OTHERS_CLOSE_GAP = 20; // 識別他人：與最高比重相差 ≤ 此百分點的類型都列為「可能」（10 題時 20% ＝ 差 2 題）
 const GAP_TEXT = n => n === 0 ? "分數相同" : `相差 ${n} 分`;
 
 /* 結果頁文字的簡易排版：空行分段；「- 」開頭為清單；**粗體**；段落內換行＝換行 */
@@ -833,12 +812,14 @@ function rbody(text) {
 }
 
 const SELF_TYPE_KEYS = [...STYLES.map(s => "style:" + s), "dual:DI", "dual:IS", "dual:SC", "dual:DC", "dual:DS", "dual:IC", ...CIRCLE.map(t => "triple:" + t), "quad"];
-const OTHERS_TYPE_KEYS = ["o1:D", "o1:I", "o1:S", "o1:C", "o2:DI", "o2:IS", "o2:SC", "o2:DC", "o2:DS", "o2:IC"];
+const OTHERS_TYPE_KEYS = ["o1:D", "o1:I", "o1:S", "o1:C", "o2:DI", "o2:IS", "o2:SC", "o2:DC", "o2:DS", "o2:IC", "o0"];
 const dotJoin = ts => CIRCLE.filter(t => ts.includes(t)).map(t => TLABEL[t]).join("・");
 /* 後台列表用的類型名稱 */
 function resultTypeLabel(key) {
   const [k, v] = key.split(":");
   if (k === "style") return styleLabel(v);
+  if (k === "o0") return "線索不夠集中";
+  if (k === "o2" && (v === "DS" || v === "IC")) return `${dotJoin(v.split(""))} 互相矛盾`;
   if (k === "dual" || k === "o2") return `${dotJoin(v.split(""))} ${k === "o2" ? "接近" : "並重"}`;
   if (k === "triple") return `${dotJoin(CIRCLE.filter(t => t !== v))} 偏高（${TLABEL[v]} 偏低）`;
   if (k === "o1") return `${TLABEL[v]} ${TNAME[v]}`;
@@ -866,7 +847,7 @@ const SELF_SAMPLE = (() => {
 const OTHERS_SAMPLE = {
   "o1:D": { D: 7, I: 1, S: 1, C: 1 }, "o1:I": { D: 1, I: 7, S: 1, C: 1 }, "o1:S": { D: 1, I: 1, S: 7, C: 1 }, "o1:C": { D: 1, I: 1, S: 1, C: 7 },
   "o2:DI": { D: 4, I: 4, S: 1, C: 1 }, "o2:IS": { D: 1, I: 4, S: 4, C: 1 }, "o2:SC": { D: 1, I: 1, S: 4, C: 4 },
-  "o2:DC": { D: 4, I: 1, S: 1, C: 4 }, "o2:DS": { D: 4, I: 1, S: 4, C: 1 }, "o2:IC": { D: 1, I: 4, S: 1, C: 4 }
+  "o2:DC": { D: 4, I: 1, S: 1, C: 4 }, "o2:DS": { D: 4, I: 1, S: 4, C: 1 }, "o2:IC": { D: 1, I: 4, S: 1, C: 4 }, "o0": { D: 3, I: 3, S: 2, C: 2 }
 };
 
 /* 套用後台覆寫（只覆寫有改過的欄位）並代入 {gap}／{spread} */
@@ -937,7 +918,7 @@ function mascotPlan(r, pat) {
 }
 /* 看懂自己結果卡片的主要內容（標題區＋圓形圖／長條圖＋說明區塊）。前台結果頁與後台預覽共用。
    r＝{ scores, style }；ovrMap＝site_content 的 self_results */
-function selfResultHtml(r, adaptMap, ovrMap) {
+function selfResultHtml(r, adaptMap, ovrMap, extra) {
   const pat = analyzeScores(r.scores), sc = r.scores;
   const base = selfModel(r, pat, adaptMap);
   const tok = { gap: pat.kind === "dual" ? GAP_TEXT(sc[pat.high[0]] - sc[pat.high[1]]) : pat.kind === "triple" ? GAP_TEXT(sc[pat.high[0]] - sc[pat.high[2]]) : "", spread: pat.spread };
@@ -950,7 +931,7 @@ function selfResultHtml(r, adaptMap, ovrMap) {
   // 吉祥物：左欄＝主標題風格在圓形圖正上方；右欄＝吉祥物在長條圖正上方；三個風格以上不顯示（維持由上而下的排法）
   const mkSide = MASCOT_ON && !plan.equal && plan.types.length <= 2 ? mkStage(plan.types, { sm: true }) : "";
   const barsBlock = `<div>${barsHtml(r.scores)}<p class="muted small">分數 0–100，越高代表該傾向越明顯。</p></div>`;
-  const circleBlock = `<div class="circleWrap">${circleSvg(r.scores)}</div>`;
+  const circleBlock = `<div><div class="circleWrap">${circleSvg(r.scores)}</div>${strengthHtml(r.scores, getSelfExtra({ self_extra: extra }))}</div>`;
   const split = mkSide
     ? `<div class="grid c2 res-split"><div class="res-left"><div class="res-title">${headRow}</div>${circleBlock}</div><div class="res-right">${mkSide}${barsBlock}</div></div>`
     : `${headRow}<div class="grid c2" style="margin-top:20px;align-items:center">${circleBlock}${barsBlock}</div>`;
@@ -958,36 +939,68 @@ function selfResultHtml(r, adaptMap, ovrMap) {
   return { html: `${split}<div class="tips" style="margin-top:16px">${m.boxes.map(resultBoxHtml).join("")}</div>`, card, key: base.key, base, model: m, pat };
 }
 
-/* 識別他人：由各風格的作答題數算出「可能的類型」 */
+/* 識別他人：每個答案換算成兩條軸線——步調（D、i 快／S、C 慢）與重點（i、S 對人／D、C 對事），合起來是圓形圖上的一個點。
+   r＝點離圓心的距離（0–1，越遠越明確）；對角的線索（D 和 S、i 和 C）方向相反，會互相抵銷，所以能發現「觀察互相矛盾」 */
+const OTHERS_MIN_R = 0.25, OTHERS_CLEAR_R = 0.5; // 低於 0.25＝還不能判斷；0.5 以上＝線索很集中
+const OTHERS_PURE = { D: 315, I: 45, S: 135, C: 225 };
 function othersCalc(cnt) {
   const n = TYPES.reduce((a, t) => a + cnt[t], 0), pct = {}; TYPES.forEach(t => pct[t] = Math.round(cnt[t] / n * 100));
-  const ranked = [...TYPES].sort((a, b) => cnt[b] - cnt[a] || TYPES.indexOf(a) - TYPES.indexOf(b));
-  let cands = ranked.filter(t => cnt[t] > 0 && pct[ranked[0]] - pct[t] <= OTHERS_CLOSE_GAP);
-  // 只列第一、第二比重的類型（第三名以後可能性較低）；若與第二名同分，則一併列出，避免任意取捨
-  if (cands.length > 2) cands = cands.filter(t => cnt[t] >= cnt[cands[1]]);
-  return { n, pct, cands, gapPct: pct[cands[0]] - pct[cands[cands.length - 1]] };
+  const x = (cnt.I + cnt.S - cnt.D - cnt.C) / n, y = (cnt.D + cnt.I - cnt.S - cnt.C) / n, r = Math.hypot(x, y) / Math.SQRT2;
+  const base = { n, cnt, pct, x, y, r, sec: null };
+  if (r < OTHERS_MIN_R - 1e-9) {
+    const pair = [["D", "S"], ["I", "C"]].find(([a, b]) => Math.min(cnt[a], cnt[b]) / n >= .3 - 1e-9);
+    return { ...base, kind: pair ? "conflict" : "unclear", cands: pair || [], level: 0 };
+  }
+  const ang = (Math.atan2(x, y) * 180 / Math.PI + 360) % 360, off = t => ((ang - OTHERS_PURE[t] + 540) % 360) - 180;
+  const near = [...TYPES].sort((a, b) => Math.abs(off(a)) - Math.abs(off(b)) || cnt[b] - cnt[a]), [p, q] = near, d = Math.abs(off(p));
+  const level = n < 4 ? 0 : r >= OTHERS_CLEAR_R - 1e-9 && n >= 6 ? 2 : 1; // 題數太少時，方向再集中也不算有把握
+  if (d >= 40) return { ...base, kind: "pair", cands: cnt[q] > cnt[p] ? [q, p] : [p, q], level };
+  return { ...base, kind: "single", cands: [p], sec: d > 15 ? q : null, level };
 }
-function othersModel(cands) {
-  const top = cands[0];
-  if (cands.length < 2) return { key: "o1:" + top, title: TNAME[top], tagline: PROFILE[top].short, boxes: [] };
-  const items = cands.map(t => `${TLABEL[t]} 型`), list = items.slice(0, -1).join("、") + "或 " + items[items.length - 1];
+const OTHERS_WATCH = {
+  DS: "- 意見不同時：直接說出來，還是先退讓？\n- 計畫臨時改變時：馬上調整，還是需要一點時間？",
+  IC: "- 討論事情時：邊說邊想，還是想好才說？\n- 做決定時：憑感覺，還是先看資料？"
+};
+function othersModel(o) {
+  const [top] = o.cands, inOrder = CIRCLE.filter(t => o.cands.includes(t));
+  if (o.kind === "single") return { key: "o1:" + top, title: TNAME[top], tagline: PROFILE[top].short, boxes: [] };
+  if (o.kind === "conflict") {
+    const k = dualKey(...o.cands), [a, b] = inOrder.map(t => TLABEL[t]);
+    return { key: "o2:" + k, title: `${a} 和 ${b} 的線索互相矛盾`, tagline: "這兩種風格在圓形的對角，目前還不能判斷是哪一種",
+      boxes: [{ id: "watch", title: "為什麼還不能判斷？", body: `你看到的線索有些偏 ${a}、有些偏 ${b}。這兩型的步調和重視的事剛好相反，放在一起會互相抵銷。\n\n可能的原因：\n- 這個人在不同場合的表現不一樣，例如開會和私下\n- 有幾題是用猜的，不是親眼看到的\n\n下次可以留意：\n${OTHERS_WATCH[k]}` }] };
+  }
+  if (o.kind === "unclear") return { key: "o0", title: "線索還不夠集中", tagline: "四種風格的線索都有一些，目前還不能判斷",
+    boxes: [{ id: "watch", title: "接下來可以怎麼做？", body: `先不用急著下結論。下次相處時，挑下面一兩項留意看看：\n${OTHERS_WATCH.DS}\n${OTHERS_WATCH.IC}` }] };
   return {
-    key: cands.length === 2 ? "o2:" + dualKey(cands[0], cands[1]) : "o2:multi", title: list,
-    tagline: "這幾個類型的比重很接近（{gap}），目前還不足以判斷是哪一種",
-    boxes: [{ id: "watch", title: "可能需要搭配更多觀察", body: cands.map(t => `- **${TLABEL[t]} ${TNAME[t]}**：${PROFILE[t].short}`).join("\n") + "\n\n建議再多觀察這個人在不同情境（開會、閒聊、遇到壓力或變動時）的表現，再判斷更貼近哪一種。" }]
+    key: "o2:" + dualKey(...o.cands), title: o.cands.map(t => `${TLABEL[t]} 型`).join("或 "),
+    tagline: "這兩種風格的線索差不多，兩種都有可能",
+    boxes: [{ id: "watch", title: "可能需要搭配更多觀察", body: o.cands.map(t => `- **${TLABEL[t]} ${TNAME[t]}**：${PROFILE[t].short}`).join("\n") + "\n\n建議再多觀察這個人在不同情境（開會、閒聊、遇到壓力或變動時）的表現，再判斷更貼近哪一種。" }]
   };
 }
+/* 圓形圖＋兩條軸線：每條軸線用題數說明，讓學員看得懂結果怎麼來的 */
+function othersMapHtml(o) {
+  const L = Math.hypot(o.x, o.y) || 1, px = 110 + o.x / L * o.r * 88, py = 110 - o.y / L * o.r * 88, c = o.cnt;
+  const ax = (title, lo, hi, v, a, b, wa, wb) => `<div class="ox-ax"><h4>${title}</h4><div class="ox-ends"><span>${lo}</span><span>${hi}</span></div>
+      <div class="ox-line"><i style="left:${(50 + v * 50).toFixed(1)}%"></i></div><p>${o.n} 題裡，${a} 題偏${wa}、${b} 題偏${wb}</p></div>`;
+  return `<div class="ox-grid"><svg viewBox="0 0 220 220" role="img" aria-label="對方在 DiSC 圓形圖上的位置">${discQuadrantSvg("oth")}
+      <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="11" fill="#fff" stroke="#1d2233" stroke-width="4"/></svg>
+    <div>${ax("步調", "從容、謹慎", "快速、主動", o.y, c.D + c.I, c.S + c.C, "快", "慢")}${ax("重點", "事情與邏輯", "人與關係", o.x, c.I + c.S, c.D + c.C, "人", "事")}</div></div>`;
+}
+const OTHERS_CONF = ["還需要觀察", "中", "高"];
 /* 識別他人結果卡片的主要內容（前台結果頁與後台預覽共用）；note＝底部藍色提示框文字（後台「測評開頭文字」可編輯）*/
 function othersResultHtml(cnt, ovrMap, note) {
-  const { n, pct, cands, gapPct } = othersCalc(cnt), multi = cands.length > 1;
-  const base = othersModel(cands);
-  const m = applyResultOvr(base, (ovrMap || {})[base.key], { gap: gapPct === 0 ? "比重相同" : `最高與最低相差 ${gapPct}%` });
-  const head = `<div class="row" style="gap:20px"><div class="styleBadge">${cands.map(t => `<span class="t-${t}" style="color:var(--c)">${TLABEL[t]}</span>`).join(multi ? `<span class="muted" style="font-size:.5em;margin:0 6px">／</span>` : "")}</div>
-      <div><h2 style="margin:0">${esc(m.title)}</h2><p class="muted" style="margin:0">${esc(m.tagline)}</p></div></div>`;
-  const html = `<p class="muted">依據你的 ${n} 題觀察，這個人${multi ? "可能是" : "最可能的主型是"}</p>
-    ${MASCOT_ON ? `<div class="res-head">${mkStage(cands)}<div class="res-text">${head}</div></div>` : head}
-    <h3 style="margin-top:18px">四種風格的可能比重</h3>${barsHtml(pct, "%")}
-    ${m.boxes.map(b => `<div class="notice small watch" style="margin-top:12px"><b>${esc(b.title)}</b>${rbody(b.body)}</div>`).join("")}
+  const o = othersCalc(cnt), { n, cands, sec, kind } = o, multi = cands.length > 1, base = othersModel(o);
+  const m = applyResultOvr(base, (ovrMap || {})[base.key], { gap: multi ? (cnt[cands[0]] === cnt[cands[1]] ? "比重相同" : `相差 ${Math.abs(o.pct[cands[0]] - o.pct[cands[1]])}%`) : "" });
+  const L = t => `<span class="t-${t}" style="color:var(--c)">${TLABEL[t]}</span>`;
+  const badge = !cands.length ? `<span class="muted">？</span>` : multi ? cands.map(L).join(`<span class="muted" style="font-size:.5em;margin:0 6px">／</span>`) : L(cands[0]) + (sec ? L(sec) : "");
+  const conf = `<div class="ox-conf">把握程度：${OTHERS_CONF[o.level]}<span class="st-m" aria-hidden="true">${[0, 1, 2].map(i => `<i class="${i <= o.level ? "on" : ""}"></i>`).join("")}</span></div>`;
+  const head = `<div class="row" style="gap:20px"><div class="styleBadge">${badge}</div>
+      <div><h2 style="margin:0">${esc(m.title)}${sec ? `<span class="muted" style="font-size:.62em;font-weight:700">・可能帶有 ${TLABEL[sec]} 的傾向</span>` : ""}</h2><p class="muted" style="margin:0">${esc(m.tagline)}</p>${conf}</div></div>`;
+  const html = `<p class="muted">依據你的 ${n} 題觀察，${kind === "single" ? "這個人最可能的風格是" : kind === "pair" ? "這個人可能是" : "目前的線索是"}</p>
+    ${MASCOT_ON && cands.length ? `<div class="res-head">${mkStage(sec ? [cands[0], sec] : cands)}<div class="res-text">${head}</div></div>` : head}
+    ${othersMapHtml(o)}
+    ${m.boxes.map(b => `<div class="notice small watch" style="margin-top:16px"><b>${esc(b.title)}</b>${rbody(b.body)}</div>`).join("")}
+    <h3 style="margin-top:20px">四種風格的可能比重</h3>${barsHtml(o.pct, "%")}
     ${n < 6 ? `<p class="notice small">作答題數較少，結果僅供參考。</p>` : ""}
     ${(note || "").trim() ? `<div class="callout info" style="margin-top:16px">${md(note.trim())}</div>` : ""}`;
   return { html, base, model: m, n, cands, multi };
